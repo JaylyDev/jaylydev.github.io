@@ -249,17 +249,6 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
       <TunnelCctvGrid cameras={config.cameras} lang={lang} />
 
       {/* Below-the-fold static toll schedule HTML tables */}
-      {config.isFree ? (
-        <section className="card-base-min mb-4 hk-below-fold-section">
-          <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-2">
-            {isZh ? "收費詳情：$0 免費通行" : "Toll Details: $0 Free"}
-          </h2>
-          <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300">
-            {isZh ? config.hkeTollNote.zh : config.hkeTollNote.en}
-          </p>
-        </section>
-      ) : null}
-
       {config.registryKey && hasTimeVarying && (
         <TunnelTable
           tunnelKey={config.registryKey}
@@ -270,46 +259,36 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
         />
       )}
 
-      <SingleTunnelVehicleTable
-        tunnelKey={config.registryKey}
-        isFree={config.isFree}
-        currentTime={currentTime}
-        lang={lang}
-        t={t}
-      />
+      {!config.isFree && (
+        <SingleTunnelVehicleTable
+          tunnelKey={config.registryKey}
+          isFree={config.isFree}
+          currentTime={currentTime}
+          lang={lang}
+          t={t}
+        />
+      )}
 
       {/* Static tunnel facts */}
       <section className="card-base-min mb-4 hk-below-fold-section">
         <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-          {isZh ? `${shortName}基本資料與行車貼士` : `${shortName} Facts & Driving Tips`}
+          {isZh ? "路線及行車資訊" : "Route and driving notes"}
         </h2>
         <dl className="space-y-2.5 text-sm sm:text-base">
           <div>
-            <dt className="font-semibold">{isZh ? "官方名稱" : "Official Name"}</dt>
-            <dd className="text-gray-700 dark:text-gray-300">{officialName}</dd>
-          </div>
-          <div>
-            <dt className="font-semibold">{isZh ? "連接道路及方向" : "Connecting Roads & Directions"}</dt>
+            <dt className="font-semibold">{isZh ? "連接道路" : "Connecting roads"}</dt>
             <dd className="text-gray-700 dark:text-gray-300">
               {isZh ? config.connectingRoads.zh : config.connectingRoads.en}
             </dd>
           </div>
           <div>
-            <dt className="font-semibold">{isZh ? "隧道長度及限速" : "Length & Speed Limit"}</dt>
-            <dd className="text-gray-700 dark:text-gray-300">
-              {isZh
-                ? `約 ${config.lengthKm} 公里，法定車速限制 ${config.speedLimitKmh} km/h`
-                : `Approx. ${config.lengthKm} km, legal speed limit ${config.speedLimitKmh} km/h`}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">{isZh ? "易通行 (HKeToll) 及收費備註" : "HKeToll & Payment Note"}</dt>
+            <dt className="font-semibold">{isZh ? "繳費方式" : "Toll payment"}</dt>
             <dd className="text-gray-700 dark:text-gray-300">
               {isZh ? config.hkeTollNote.zh : config.hkeTollNote.en}
             </dd>
           </div>
           <div>
-            <dt className="font-semibold">{isZh ? "擠塞時替代路線建議" : "Alternative Routes When Congested"}</dt>
+            <dt className="font-semibold">{isZh ? "替代路線" : "Alternative routes"}</dt>
             <dd className="text-gray-700 dark:text-gray-300">
               {isZh ? config.alternativeRoutes.zh : config.alternativeRoutes.en}
             </dd>
@@ -320,14 +299,14 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
       {/* Internal links back to Hub and sibling tunnels */}
       <section className="card-base-min mb-4 hk-below-fold-section">
         <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-          {isZh ? "其他香港隧道即時收費及路況" : "Other Hong Kong Tunnels"}
+          {isZh ? "其他隧道" : "Other tunnels"}
         </h2>
         <div className="flex flex-wrap gap-2">
           <Link
             href={hubPath}
             className="inline-block rounded-md border border-blue-500 px-3 py-1.5 text-sm font-semibold no-underline hover:bg-blue-50 dark:hover:bg-blue-950"
           >
-            {isZh ? "← 返回全港隧道即時收費總覽" : "← All Hong Kong Tunnel Tolls"}
+            {isZh ? "← 返回全港隧道總覽" : "← All Hong Kong tunnels"}
           </Link>
           {siblingTunnels.map((sibling) => (
             <Link

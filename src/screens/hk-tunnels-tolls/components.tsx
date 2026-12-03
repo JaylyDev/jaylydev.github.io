@@ -290,18 +290,16 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
 }: SingleTunnelVehicleTableProps): JSX.Element {
   const isZh = lang === "zh";
   const vehicleKeys = Object.keys(tollData.vehicleTypes).filter(isValidVehicle);
-  const tunnel = tunnelKey ? tollData.tunnels[tunnelKey] : null;
-  const isTimeVarying = Boolean(tunnel && "timeVaryingTolls" in tunnel);
 
   const getRateSummary = (vKey: VehicleTypeIdentifier): string => {
-    if (isFree || !tunnelKey) return isZh ? "$0（免費）" : "$0 (Free)";
+    if (isFree || !tunnelKey) return isZh ? "$0（免費）" : "$0 (free)";
     if (tunnelKey === "central_kowloon_bypass" && !isCkbFullOpen(currentTime)) {
-      return isZh ? "$0（免費）" : "$0 (Free)";
+      return isZh ? "$0（免費）" : "$0 (free)";
     }
     const vData = tollData.vehicleTypes[vKey];
     if (vData.fixedTolls && tunnelKey in vData.fixedTolls) {
       const amount = vData.fixedTolls[tunnelKey as keyof typeof vData.fixedTolls];
-      return isZh ? `$${amount}（全日劃一）` : `$${amount} (All day flat)`;
+      return isZh ? `$${amount}（全日劃一）` : `$${amount} (flat rate)`;
     }
     if (tunnelKey) {
       const entry = tollData.tunnels[tunnelKey];
@@ -312,7 +310,7 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
         const mult = "multiplier" in vData ? vData.multiplier : 1;
         const min = Math.round(Math.min(...nums) * mult * 10) / 10;
         const max = Math.round(Math.max(...nums) * mult * 10) / 10;
-        return isZh ? `$${min} - $${max}（按時段變動）` : `$${min} - $${max} (Time-varying)`;
+        return isZh ? `$${min} - $${max}（按時段變動）` : `$${min} to $${max} (time-varying)`;
       }
     }
     return "-";
@@ -321,20 +319,14 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
   return (
     <section className="card-base-min mb-4 hk-below-fold-section">
       <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-        {isZh
-          ? isTimeVarying
-            ? "各車輛類型收費總覽"
-            : "各車輛類型全日收費表"
-          : isTimeVarying
-            ? "Toll Summary by Vehicle Class"
-            : "All-Day Toll Schedule by Vehicle Class"}
+        {isZh ? "各車輛類型收費" : "Tolls by vehicle class"}
       </h2>
       <div className="hk-table-scroll">
         <table className="w-full min-w-[300px] text-sm sm:text-base">
           <thead>
             <tr>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
-                {isZh ? "車輛類型" : "Vehicle Class"}
+                {isZh ? "車輛類型" : "Vehicle class"}
               </th>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
                 {t("tableHeaderToll")}
@@ -444,25 +436,22 @@ export const FreeTunnelsTable = React.memo(function FreeTunnelsTable({ lang }: F
   return (
     <section className="card-base-min mb-4 hk-below-fold-section" id="free-government-tunnels">
       <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-        {isZh ? "香港免費政府隧道一覽（$0）" : "Free Government Tunnels in Hong Kong ($0)"}
+        {isZh ? "免費政府隧道" : "Free government tunnels in Hong Kong"}
       </h2>
       <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
         {isZh
-          ? "以下 8 條香港政府行車隧道全日免費通行（所有車輛類型 $0），無須繳付隧道費："
-          : "The following 8 Hong Kong government road tunnels are completely toll-free ($0) all day for every vehicle class:"}
+          ? "以下 8 條政府行車隧道全日免費，所有車輛類型均無須繳費。"
+          : "These 8 government road tunnels charge no toll for any vehicle class."}
       </p>
       <div className="hk-table-scroll">
         <table className="w-full min-w-[440px] text-sm sm:text-base">
           <thead>
             <tr>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
-                {isZh ? "隧道名稱" : "Tunnel"}
+                {isZh ? "隧道" : "Tunnel"}
               </th>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
-                {isZh ? "收費" : "Toll"}
-              </th>
-              <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
-                {isZh ? "連接地區／備註" : "Connections & Notes"}
+                {isZh ? "連接路段及備註" : "Route and notes"}
               </th>
             </tr>
           </thead>
@@ -477,9 +466,6 @@ export const FreeTunnelsTable = React.memo(function FreeTunnelsTable({ lang }: F
                   ) : (
                     entry.name.en
                   )}
-                </td>
-                <td className="px-3 sm:px-4 py-3 whitespace-nowrap font-semibold text-green-700 dark:text-green-400">
-                  {isZh ? "$0 免費" : "$0 Free"}
                 </td>
                 <td className="px-3 sm:px-4 py-3">
                   <div>{isZh ? entry.connectingRoads.zh : entry.connectingRoads.en}</div>
@@ -505,7 +491,7 @@ export const FaqSection = React.memo(function FaqSection({ lang }: FaqSectionPro
   return (
     <section className="card-base-min mb-4 hk-below-fold-section" id="faq">
       <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-        {isZh ? "常見問題 (FAQ)" : "Frequently Asked Questions (FAQ)"}
+        {isZh ? "常見問題" : "Frequently asked questions"}
       </h2>
       <div className="divide-y divide-gray-200 dark:divide-gray-700">
         {HUB_FAQ_ITEMS.map((item, idx) => (
@@ -548,10 +534,10 @@ export const TunnelCctvGrid = React.memo(function TunnelCctvGrid({
     <section className="card-base-min mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-1 mb-3">
         <h2 className="text-xl md:text-lg font-semibold">
-          {isZh ? "運輸署即時交通快拍 (CCTV)" : "Transport Department Live Traffic Snapshots (CCTV)"}
+          {isZh ? "即時交通快拍" : "Live traffic cameras"}
         </h2>
         <span className="text-xs text-gray-500 dark:text-gray-400">
-          {isZh ? "每 2 分鐘自動更新" : "Auto-refreshes every 2 min"}
+          {isZh ? "運輸署每 2 分鐘更新" : "Transport Department, updated every 2 min"}
         </span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
