@@ -119,7 +119,8 @@ const remarkGithubAlerts: Plugin<RemarkGitHubAlertsOptions[], Root> = (
       if (!match) return;
 
       const type = match[1]?.toLowerCase() as keyof typeof icons;
-      const title = match[2]?.trim() || (titles[type] ?? capitalize(type));
+      const customTitle = match[2]?.trim() || titles[type];
+      const title = customTitle ?? capitalize(type);
       const icon = icons[type];
       const iconDataUri = `data:image/svg+xml;utf8,${encodeSvg(icon)}`;
 
@@ -141,7 +142,9 @@ const remarkGithubAlerts: Plugin<RemarkGitHubAlertsOptions[], Root> = (
           data: {
             hName: "p",
             hProperties: {
-              class: `${classPrefix}-title`,
+              class: customTitle
+                ? `${classPrefix}-title`
+                : `${classPrefix}-title ${classPrefix}-title-default`,
             },
           },
           children: [
@@ -156,10 +159,21 @@ const remarkGithubAlerts: Plugin<RemarkGitHubAlertsOptions[], Root> = (
                 },
               },
             },
-            {
-              type: "text",
-              value: title,
-            },
+            customTitle
+              ? {
+                  type: "text",
+                  value: title,
+                }
+              : {
+                  type: "text",
+                  value: title,
+                  data: {
+                    hName: "span",
+                    hProperties: {
+                      class: `${classPrefix}-title-text`,
+                    },
+                  },
+                },
           ],
         },
         ...node.children,
