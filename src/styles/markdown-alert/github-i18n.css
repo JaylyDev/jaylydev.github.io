@@ -1,0 +1,44 @@
+html[lang="zh" i],
+html:lang(zh-Hant),
+html:lang(zh-HK),
+html:lang(zh-TW),
+html:lang(zh-MO) {
+  --markdown-alert-title-note: "備註";
+  --markdown-alert-title-tip: "提示";
+  --markdown-alert-title-important: "重要";
+  --markdown-alert-title-warning: "警告";
+  --markdown-alert-title-caution: "注意";
+  --markdown-alert-title-text-display: none;
+}
+
+.markdown-alert:is(
+    .markdown-alert-note,
+    .markdown-alert-tip,
+    .markdown-alert-important,
+    .markdown-alert-warning,
+    .markdown-alert-caution
+  )
+  .markdown-alert-title-default
+  .markdown-alert-title-text {
+  display: var(--markdown-alert-title-text-display, inline);
+}
+
+.markdown-alert.markdown-alert-note .markdown-alert-title-default::after {
+  content: var(--markdown-alert-title-note, none);
+}
+
+.markdown-alert.markdown-alert-tip .markdown-alert-title-default::after {
+  content: var(--markdown-alert-title-tip, none);
+}
+
+.markdown-alert.markdown-alert-important .markdown-alert-title-default::after {
+  content: var(--markdown-alert-title-important, none);
+}
+
+.markdown-alert.markdown-alert-warning .markdown-alert-title-default::after {
+  content: var(--markdown-alert-title-warning, none);
+}
+
+.markdown-alert.markdown-alert-caution .markdown-alert-title-default::after {
+  content: var(--markdown-alert-title-caution, none);
+}

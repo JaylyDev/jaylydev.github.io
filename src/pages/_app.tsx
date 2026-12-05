@@ -9,6 +9,7 @@ import "@/styles/markdown-alert/github-base.css";
 import "@/styles/markdown-alert/github-colors-dark-class.css";
 import "@/styles/markdown-alert/github-colors-dark-media.css";
 import "@/styles/markdown-alert/github-colors-light.css";
+import "@/styles/markdown-alert/github-i18n.css";
 import type { AppProps } from "next/app";
 import Head from "next/head";
 import { useLanguageSync } from "@/components/LanguageSwitcher";
