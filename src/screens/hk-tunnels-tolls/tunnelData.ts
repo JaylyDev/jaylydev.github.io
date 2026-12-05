@@ -411,7 +411,7 @@ export const TUNNEL_DETAILS: TunnelDetailConfig[] = [
     registryKey: "central_kowloon_bypass",
     isFree: false,
     color: "#ea580c",
-    lengthKm: 3.9,
+    lengthKm: 8.1,
     speedLimitKmh: 80,
     shortName: { zh: "中九龍繞道", en: "Central Kowloon Bypass" },
     officialName: { zh: "中九龍繞道（六號幹線）", en: "Central Kowloon Bypass (Route 6)" },
