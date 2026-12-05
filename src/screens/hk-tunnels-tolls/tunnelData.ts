@@ -440,8 +440,8 @@ export const TUNNEL_DETAILS: TunnelDetailConfig[] = [
     cameras: [
       { id: "CK001F", label: { zh: "中九龍繞道（油麻地段）油麻地交匯處", en: "Central Kowloon Bypass (Yau Ma Tei Section), Yau Ma Tei Interchange" } },
       { id: "CK002F", label: { zh: "中九龍繞道（油麻地段）啟德交匯處", en: "Central Kowloon Bypass (Yau Ma Tei Section), Kai Tak Interchange" } },
+      { id: "K703F", label: { zh: "中九龍繞道（九龍灣段）啟德醫院", en: "Central Kowloon Bypass (Kowloon Bay Section), Kai Tak Hospital" } },
       { id: "K911F", label: { zh: "西九龍公路油麻地北交匯處", en: "West Kowloon Highway, Yau Ma Tei Interchange (N)" } },
-      { id: "K814F", label: { zh: "觀塘繞道近啟祥道", en: "Kwun Tong Bypass near Kai Cheung Road" } },
     ],
   },
   {
