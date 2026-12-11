@@ -161,6 +161,7 @@
       { "symbol": "\u2283", "codes": ["\\supset"], "description": "Superset Of", "tags": ["set", "superset", "relation"] },
       { "symbol": "\u2286", "codes": ["\\subseteq"], "description": "Subset Of or Equal To", "tags": ["set", "subset", "equal", "relation"] },
       { "symbol": "\u2287", "codes": ["\\supseteq"], "description": "Superset Of or Equal To", "tags": ["set", "superset", "equal", "relation"] },
+      { "symbol": "\u228a", "codes": ["\\subsetneq"], "description": "Subset Of with Not Equal To", "tags": ["set", "subset", "not equal", "proper subset", "relation"] },
       { "symbol": "\u2291", "codes": ["\\sqsubseteq"], "description": "Square Image Of or Equal To", "tags": ["relation"] },
       { "symbol": "\u2292", "codes": ["\\sqsupseteq"], "description": "Square Original Of or Equal To", "tags": ["relation"] },
       { "symbol": "\u227a", "codes": ["\\prec"], "description": "Precedes", "tags": ["precedes", "relation"] },
@@ -344,7 +345,9 @@
       { "symbol": "\u2b0d", "codes": ["\\smash"], "description": "Smash (zero height)", "tags": ["layout", "spacing"] },
       { "symbol": "\u2b06", "codes": ["\\asmash"], "description": "Ascent Smash (remove ascent)", "tags": ["layout", "spacing", "vertical"] },
       { "symbol": "\u2b07", "codes": ["\\dsmash"], "description": "Descent Smash (remove descent)", "tags": ["layout", "spacing", "vertical"] },
-      { "symbol": "\u2b0c", "codes": ["\\hsmash"], "description": "Horizontal Smash (zero width)", "tags": ["layout", "spacing", "horizontal"] }
+      { "symbol": "\u2b0c", "codes": ["\\hsmash"], "description": "Horizontal Smash (zero width)", "tags": ["layout", "spacing", "horizontal"] },
+      { "symbol": "a", "codes": ["\\above"], "description": "Above (e.g. a\\above b puts b above a)", "tags": ["layout", "above", "script", "vertical"] },
+      { "symbol": "a", "codes": ["\\below"], "description": "Below (e.g. a\\below b puts b below a)", "tags": ["layout", "below", "script", "vertical"] }
     ]
   },
   {
@@ -354,8 +357,6 @@
       { "symbol": "\u25ad", "codes": ["\\rect"], "description": "Rectangle / Placeholder", "tags": ["placeholder", "control"] },
       { "symbol": "\u251c", "codes": ["\\open"], "description": "Open Delimiter", "tags": ["delimiter", "control"] },
       { "symbol": "\u2524", "codes": ["\\close"], "description": "Close Delimiter", "tags": ["delimiter", "control"] },
-      { "symbol": "\u2534", "codes": ["\\above"], "description": "Above (fraction line position)", "tags": ["fraction", "control", "layout"] },
-      { "symbol": "\u252c", "codes": ["\\below"], "description": "Below (subscript position)", "tags": ["subscript", "control", "layout"] },
       { "symbol": "\u3016", "codes": ["\\begin"], "description": "Begin Group", "tags": ["control", "grouping"] },
       { "symbol": "\u3017", "codes": ["\\end"], "description": "End Group", "tags": ["control", "grouping"] },
       { "symbol": "\u25a1", "codes": ["\\box"], "description": "Box / Placeholder", "tags": ["placeholder", "control"] },

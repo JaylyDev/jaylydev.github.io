@@ -98,7 +98,21 @@ function MathEquationSymbolsApp(): JSX.Element {
                     key={index}
                     className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                   >
-                    <td className="px-4 py-3 text-center text-2xl text-gray-900 dark:text-gray-100">{symbol.symbol}</td>
+                    <td className="px-4 py-3 text-center text-2xl text-gray-900 dark:text-gray-100">
+                      {symbol.codes.includes("\\above") ? (
+                        <span className="inline-flex flex-col items-center leading-tight italic">
+                          <span className="text-xs">b</span>
+                          <span className="text-lg">{symbol.symbol}</span>
+                        </span>
+                      ) : symbol.codes.includes("\\below") ? (
+                        <span className="inline-flex flex-col items-center leading-tight italic">
+                          <span className="text-lg">{symbol.symbol}</span>
+                          <span className="text-xs">b</span>
+                        </span>
+                      ) : (
+                        symbol.symbol
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-mono text-sm text-gray-900 dark:text-gray-100">
                       {symbol.codes.join(", ")}
                     </td>
