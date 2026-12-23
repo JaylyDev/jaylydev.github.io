@@ -2004,7 +2004,6 @@ export default function Page({ texts, lang, localizedRoutes, guideHtml }: Manife
         <link rel="manifest" href={t("pwa.url")} crossOrigin="use-credentials" />
         <meta name="apple-mobile-web-app-title" content={t("appTitle")} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <link rel="apple-touch-icon" href="/icon.png" />
       </Head>
       <StatsCollection />
       <SiteHeader t={t} lang={lang} localizedRoutes={localizedRoutes} />
