@@ -1,7 +1,7 @@
 import React, { JSX, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Head from "next/head";
 import Link from "next/link";
-import { Button, HeroUIProvider } from "@heroui/react";
+import { HeroUIProvider } from "@heroui/react";
 import { ThemeProvider } from "next-themes";
 import { SiteFooter, SiteHeader, StatsCollection } from "@/components/SiteFormat";
 import {
@@ -19,7 +19,6 @@ import {
   getHongKongDate,
   getNextTollChange,
   getTunnelInfo,
-  isCkbFullOpen,
   isValidVehicle,
   JourneyReading,
   readingForExtraRoute,
@@ -42,7 +41,6 @@ import {
   getInsiderTunnelPagePath,
   InsiderCctvGrid,
   MobileVehicleNav,
-  TIME_OFFSETS,
   TrafficEtaBadge,
 } from "./ui";
 
@@ -66,7 +64,6 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
   const isZh = lang === "zh";
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [tableVehicle, setTableVehicle] = useState<VehicleTypeIdentifier>("privateCar");
-  const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
   const [, startTransition] = useTransition();
   const [isClient, setIsClient] = useState<boolean>(false);
 
@@ -94,27 +91,22 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
     });
   }, []);
 
-  const effectiveTime = useMemo(
-    () => (currentTime ? new Date(currentTime.getTime() + offsetMinutes * 60_000) : null),
-    [currentTime, offsetMinutes],
-  );
-
   const isPublicHoliday = useMemo(() => {
-    if (!effectiveTime) return false;
-    return holidays.has(getHongKongDate(effectiveTime).dateString);
-  }, [effectiveTime, holidays]);
+    if (!currentTime) return false;
+    return holidays.has(getHongKongDate(currentTime).dateString);
+  }, [currentTime, holidays]);
 
   const tollResult = useMemo(() => {
     if (config.isFree || !config.registryKey) {
       return { message: "$0" };
     }
-    return getCurrentTollForTunnel(selectedVehicle, config.registryKey, effectiveTime, isPublicHoliday, isClient, t);
-  }, [config.isFree, config.registryKey, selectedVehicle, effectiveTime, isPublicHoliday, isClient, t]);
+    return getCurrentTollForTunnel(selectedVehicle, config.registryKey, currentTime, isPublicHoliday, isClient, t);
+  }, [config.isFree, config.registryKey, selectedVehicle, currentTime, isPublicHoliday, isClient, t]);
 
   const nextChange = useMemo(() => {
     if (config.isFree || !config.registryKey || !isClient) return null;
-    return getNextTollChange(selectedVehicle, config.registryKey, effectiveTime, isPublicHoliday, holidays);
-  }, [config.isFree, config.registryKey, selectedVehicle, effectiveTime, isPublicHoliday, holidays, isClient]);
+    return getNextTollChange(selectedVehicle, config.registryKey, currentTime, isPublicHoliday, holidays);
+  }, [config.isFree, config.registryKey, selectedVehicle, currentTime, isPublicHoliday, holidays, isClient]);
 
   const hasTimeVarying = Boolean(
     config.registryKey && "timeVaryingTolls" in tollData.tunnels[config.registryKey],
@@ -140,15 +132,14 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
 
   const insiderHubPath = getInsiderHubPath(lang);
   const officialPath = getTunnelPagePath(config.slug, lang);
-  const shortName = isZh ? config.shortName.zh : config.shortName.en;
   const officialName = isZh ? config.officialName.zh : config.officialName.en;
   const siblingTunnels = config.siblingSlugs
     .map((slug) => TUNNEL_DETAIL_BY_SLUG[slug])
     .filter((item): item is TunnelDetailConfig => Boolean(item));
 
   const mainContent = (
-    <div className="max-w-4xl mx-auto px-3 sm:px-4 pb-4">
-      <div className="mt-2 mb-2 px-2.5 py-1.5 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs sm:text-sm">
+    <div className="max-w-4xl mx-auto px-3 min-[420px]:px-4 pb-4">
+      <div className="mt-2 mb-2 min-[420px]:mb-3 px-3 py-1.5 min-[420px]:py-2 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs min-[420px]:text-sm sm:text-sm">
         <span className="font-bold">{t("insiderBanner.tag")}</span>
         {" · "}
         <a href={officialPath} className="underline">
@@ -156,33 +147,30 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
         </a>
       </div>
 
-      <nav aria-label="Breadcrumb" className="text-sm text-gray-600 dark:text-gray-300 mb-2 flex flex-wrap gap-1.5">
-        <Link href={insiderHubPath}>{t("pageHeading")}</Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="font-medium text-gray-900 dark:text-white">
-          {shortName}
-        </span>
+      <nav aria-label="Breadcrumb" className="my-2">
+        <Link
+          href={insiderHubPath}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/20 bg-neutral-100 dark:bg-zinc-800 hover:bg-neutral-200 dark:hover:bg-zinc-700 px-3.5 py-2 min-h-[44px] text-base min-[420px]:text-lg font-bold text-neutral-900 dark:text-white no-underline hover:no-underline transition-colors"
+        >
+          <svg
+            className="fill-none w-5 h-5 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span>{isZh ? "返回全港隧道" : "Back to All Tunnels"}</span>
+        </Link>
       </nav>
 
-      <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold my-3 text-center">
+      <h1 className="text-2xl min-[420px]:text-[1.75rem] sm:text-3xl md:text-4xl font-bold my-3 text-center">
         {isZh ? config.h1.zh : config.h1.en}
       </h1>
-
-      {hasTimeVarying && (
-        <div className="grid grid-cols-4 gap-1.5 mb-2.5">
-          {TIME_OFFSETS.map((option) => (
-            <Button
-              key={option.minutes}
-              size="sm"
-              color={offsetMinutes === option.minutes ? "primary" : "default"}
-              onPress={() => setOffsetMinutes(option.minutes)}
-              className="text-sm sm:text-base font-bold h-9 min-w-0"
-            >
-              {isZh ? option.zhLabel : option.enLabel}
-            </Button>
-          ))}
-        </div>
-      )}
 
       {!config.isFree && (
         <div className="hidden sm:block">
@@ -190,8 +178,8 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
         </div>
       )}
 
-      <section className="card-base-min mb-4">
-        <div className="flex gap-3 rounded-md px-1 py-1">
+      <section className="card-base-min min-[420px]:!p-3.5 sm:!p-4 mb-4">
+        <div className="flex gap-3 min-[420px]:gap-3.5 rounded-md pl-0 pr-1 min-[420px]:pr-2 py-1 min-[420px]:py-2">
           <span
             className="w-1.5 self-stretch rounded-full shrink-0"
             style={{ backgroundColor: config.color }}
@@ -200,11 +188,11 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-3 mb-2">
               <div className="min-w-0">
-                <h2 className="text-[1.5rem] sm:text-3xl font-bold leading-snug tracking-normal text-neutral-950 dark:text-white">
+                <h2 className="text-[1.5rem] min-[420px]:text-[1.75rem] sm:text-3xl font-bold leading-snug tracking-normal text-neutral-950 dark:text-white">
                   {officialName}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                  <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-300">
+                  <span className="text-xs min-[420px]:text-sm sm:text-sm text-gray-600 dark:text-gray-300">
                     {isZh
                       ? `全長 ${config.lengthKm} 公里 · 限速 ${config.speedLimitKmh} km/h`
                       : `Length ${config.lengthKm} km · Speed limit ${config.speedLimitKmh} km/h`}
@@ -216,18 +204,22 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
                   )}
                 </div>
               </div>
-              <p className="text-right text-[3.25rem] sm:text-6xl font-extrabold tabular-nums leading-none tracking-tight text-green-700 dark:text-green-400 shrink-0">
+              <p className="text-right text-[3.25rem] min-[420px]:text-[3.75rem] sm:text-6xl font-extrabold tabular-nums leading-none tracking-tight text-green-700 dark:text-green-400 shrink-0">
                 {tollResult.message}
               </p>
             </div>
 
             {directionItems.length > 0 ? (
-              <div className="flex flex-col gap-1.5 py-1">
+              <div className="flex flex-col gap-1.5 min-[420px]:gap-2 py-1 min-[420px]:py-1.5">
                 {directionItems.map(({ direction, reading }) => {
                   const status = reading ? reading.status : TrafficStatus.Unknown;
                   return (
                     <div key={direction} className="flex items-center justify-between gap-2">
-                      <span className="text-[1.35rem] sm:text-xl font-bold leading-tight text-neutral-900 dark:text-neutral-100">
+                      <span
+                        className={`${
+                          isZh ? "text-[1.35rem] min-[420px]:text-[1.5rem]" : "text-[1.125rem] min-[420px]:text-[1.25rem]"
+                        } sm:text-xl font-bold leading-tight text-neutral-900 dark:text-neutral-100`}
+                      >
                         {t(`direction.${direction}`)}
                       </span>
                       <TrafficEtaBadge
@@ -248,19 +240,11 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
               </p>
             )}
 
-            {(tollResult.isTransitionTime ||
-              (config.registryKey === "central_kowloon_bypass" && !isCkbFullOpen(currentTime))) && (
+            {tollResult.isTransitionTime && (
               <div className="text-left py-1 flex flex-wrap gap-1.5">
-                {tollResult.isTransitionTime && (
-                  <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-                    {t("transitionPeriod")}
-                  </AlertBadge>
-                )}
-                {config.registryKey === "central_kowloon_bypass" && !isCkbFullOpen(currentTime) && (
-                  <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-                    {t("ckbTollStartNotice")}
-                  </AlertBadge>
-                )}
+                <AlertBadge background="bg-red-100 dark:bg-red-950/80 border border-red-300 dark:border-red-500/40" text="text-red-700 dark:text-red-400">
+                  {t("period.transition")}
+                </AlertBadge>
               </div>
             )}
 
@@ -295,17 +279,16 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
         <SingleTunnelVehicleTable
           tunnelKey={config.registryKey}
           isFree={config.isFree}
-          currentTime={currentTime}
           lang={lang}
           t={t}
         />
       )}
 
-      <section className="card-base-min mb-4 hk-below-fold-section">
+      <section className="card-base-min min-[420px]:!p-3.5 sm:!p-4 mb-4 hk-below-fold-section">
         <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
           {isZh ? "路線及行車資訊" : "Route and driving notes"}
         </h2>
-        <dl className="space-y-2.5 text-sm sm:text-base">
+        <dl className="space-y-2.5 text-sm min-[420px]:text-base sm:text-base">
           <div>
             <dt className="font-semibold">{isZh ? "連接道路" : "Connecting roads"}</dt>
             <dd className="text-gray-700 dark:text-gray-300">
@@ -327,14 +310,14 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
         </dl>
       </section>
 
-      <section className="card-base-min mb-4 hk-below-fold-section">
+      <section className="card-base-min min-[420px]:!p-3.5 sm:!p-4 mb-4 hk-below-fold-section">
         <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
           {isZh ? "其他隧道" : "Other tunnels"}
         </h2>
         <div className="flex flex-wrap gap-2">
           <Link
             href={insiderHubPath}
-            className="inline-block rounded-md border border-blue-500 px-3 py-1.5 text-sm font-semibold no-underline hover:bg-blue-50 dark:hover:bg-blue-950"
+            className="inline-block rounded-md border border-blue-500 px-3 py-1.5 text-sm min-[420px]:text-base font-semibold no-underline hover:bg-blue-50 dark:hover:bg-blue-950"
           >
             {isZh ? "← 返回全港隧道總覽" : "← All Hong Kong tunnels"}
           </Link>
@@ -342,7 +325,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
             <Link
               key={sibling.slug}
               href={getInsiderTunnelPagePath(sibling.slug, lang)}
-              className="inline-block rounded-md border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium no-underline hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="inline-block rounded-md border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm min-[420px]:text-base font-medium no-underline hover:bg-gray-100 dark:hover:bg-gray-800"
             >
               {isZh ? sibling.shortName.zh : sibling.shortName.en}
             </Link>
@@ -381,10 +364,10 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
   }
 
   return (
-    <div className="fixed inset-0 sm:static flex flex-col sm:block overflow-hidden sm:overflow-visible bg-[var(--background)]">
+    <>
       <div
         id="insider-tunnel-scroll-container"
-        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain sm:overflow-visible [-webkit-overflow-scrolling:touch]"
+        className="fixed inset-0 z-10 sm:static sm:z-auto min-h-0 sm:min-h-screen overflow-y-auto overscroll-y-contain sm:overflow-visible [-webkit-overflow-scrolling:touch] bg-[var(--background)] pb-[calc(8.5rem+env(safe-area-inset-bottom)+var(--hk-anchor-offset,0px))] sm:pb-0"
       >
         <SiteHeader t={t} icon="/hk-tunnels-tolls/icon.png" lang={lang} localizedRoutes={localizedRoutes} />
         {mainContent}
@@ -396,7 +379,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
         lang={lang}
         ariaLabel={t("vehicleTypeSelection")}
       />
-    </div>
+    </>
   );
 }
 
@@ -437,6 +420,7 @@ export default function InsiderTunnelDetailScreen({
               html,
               body {
                 height: 100%;
+                height: 100dvh;
                 min-height: 0 !important;
                 overflow: hidden;
                 overscroll-behavior: none;
@@ -445,7 +429,7 @@ export default function InsiderTunnelDetailScreen({
           `}</style>
         )}
       </Head>
-      <StatsCollection />
+      <StatsCollection collapseBottomAnchor />
       <HeroUIProvider>
         <ThemeProvider>
           <InsiderTunnelDetailBody config={config} lang={lang} localizedRoutes={localizedRoutes} t={t} />

@@ -13,14 +13,13 @@ import {
   TranslateFunction,
 } from "@/locale/i18n";
 import { FixedTunnelsTable, FreeTunnelsTable, TunnelTable, VehicleSelector } from "../components";
-import { getNextTollChange, NextTollChangeInfo, TollChangeDirection, TrafficStatus } from "../tollUtils";
+import { getNextTollChange, NextTollChangeInfo, TrafficStatus } from "../tollUtils";
 import { TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
 import {
   CompactTollCountdown,
   ETA_BADGE_COLORS,
   getInsiderTunnelPagePath,
   MobileVehicleNav,
-  TIME_OFFSETS,
   TrafficEtaBadge,
 } from "./ui";
 import publicHolidayData from "../data/public_holidays.json";
@@ -160,20 +159,15 @@ interface CurrentTollResult {
   isTransitionTime?: true;
 }
 
-interface CurrentPeriodInfo {
-  periodType: string;
-  nameId: string;
-}
-
 interface HarbourShortLabel {
   code: string;
   subtitle: string;
 }
 
 const EN_HARBOUR_SHORT_LABELS: Partial<Record<HKTunnelIdentifier, HarbourShortLabel>> = {
-  whc: { code: "WHC", subtitle: "Western" },
-  cht: { code: "CHT", subtitle: "Cross-Harbour" },
-  ehc: { code: "EHC", subtitle: "Eastern" },
+  whc: { code: "WHC", subtitle: "Western Harbour Crossing" },
+  cht: { code: "CHT", subtitle: "Cross-Harbour Tunnel" },
+  ehc: { code: "EHC", subtitle: "Eastern Harbour Crossing" },
 };
 
 interface AlertBadgeProps {
@@ -573,29 +567,6 @@ function getCurrentTollForTunnel(
   return { message: t("unableToCalculate") };
 }
 
-/**
- * Returns the active tariff period metadata for a time-varying tunnel at the given time.
- */
-function getCurrentPeriodForTunnel(
-  tunnelKey: HKTunnelIdentifier,
-  currentTime: Date | null,
-  isPublicHoliday: boolean,
-): CurrentPeriodInfo | null {
-  if (!currentTime) return null;
-  const tunnel = tollData.tunnels[tunnelKey];
-  if (!tunnel || !("timeVaryingTolls" in tunnel)) return null;
-  const { isHolidaySchedule, currentTimeStr } = getScheduleContext(currentTime, isPublicHoliday);
-  const timeSlots = isHolidaySchedule ? tunnel.timeVaryingTolls.sundays_and_holidays : tunnel.timeVaryingTolls.weekdays;
-  for (const period of timeSlots.periods) {
-    const [startTime, endTime] = period.timeRange.split(" - ");
-    if (isTimeInRange(currentTimeStr, startTime, endTime)) {
-      if (typeof period.name === "string") return null;
-      return { periodType: period.type, nameId: period.name.id };
-    }
-  }
-  return null;
-}
-
 // ─── UI components ────────────────────────────────────────────────────────────
 
 function AlertBadge({ background, text, children }: AlertBadgeProps): JSX.Element {
@@ -646,8 +617,10 @@ function TrafficRows({
     [TrafficStatus.Closed]: "traffic.closed",
   };
 
+  const isZh = lang === "zh";
+
   return (
-    <div className="flex flex-col gap-1.5 py-1">
+    <div className="flex flex-col gap-1.5 min-[420px]:gap-2 py-1 min-[420px]:py-1.5">
       {rows.map(({ route, reading }) => {
         const status = reading ? reading.status : TrafficStatus.Unknown;
         const colors = ETA_BADGE_COLORS[status];
@@ -655,7 +628,11 @@ function TrafficRows({
         return (
           <div key={route.direction} className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[1.35rem] sm:text-xl font-bold leading-tight text-neutral-900 dark:text-neutral-100">
+              <span
+                className={`${
+                  isZh ? "text-[1.35rem] min-[420px]:text-[1.5rem]" : "text-[1.125rem] min-[420px]:text-[1.25rem]"
+                } sm:text-xl font-bold leading-tight text-neutral-900 dark:text-neutral-100`}
+              >
                 {t(`direction.${route.direction}`)}
               </span>
               <TrafficEtaBadge
@@ -777,31 +754,33 @@ function HKTollCard(props: TollCardProps): JSX.Element {
 
   // Stretched heading link makes the whole card clickable without nesting debug links inside an anchor.
   return (
-    <div id={slug} className="border-b border-black/10 dark:border-white/15 pb-3 last:border-b-0 last:pb-0.5">
-      <div className="group relative flex gap-3 rounded-md -mx-1 px-1.5 py-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5">
+    <div id={slug} className="border-b border-black/10 dark:border-white/15 pb-3 min-[420px]:pb-4 last:border-b-0 last:pb-0.5">
+      <div className="group relative flex gap-3 min-[420px]:gap-3.5 rounded-md pl-0 pr-1.5 min-[420px]:pr-2 py-1.5 min-[420px]:py-2 transition-colors hover:bg-black/5 dark:hover:bg-white/5">
         <span
           className="w-1.5 self-stretch rounded-full shrink-0"
           style={{ backgroundColor: tunnel.color }}
           aria-hidden="true"
         />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-3 mb-1.5">
+          <div className="flex items-center justify-between gap-3 mb-1.5 min-[420px]:mb-2">
             <div className="min-w-0">
               <Link
                 href={detailPath}
-                className={`block font-bold leading-snug tracking-normal text-neutral-950 dark:text-white no-underline hover:no-underline group-hover:text-blue-700 dark:group-hover:text-blue-400 after:content-[''] after:absolute after:inset-0 ${
-                  isHarbour ? "text-[2rem] sm:text-4xl" : "text-[1.5rem] sm:text-3xl"
+                className={`block font-bold leading-tight tracking-normal text-neutral-950 dark:text-white no-underline hover:no-underline group-hover:text-blue-700 dark:group-hover:text-blue-400 after:content-[''] after:absolute after:inset-0 ${
+                  isHarbour || isZh
+                    ? "text-[2rem] min-[420px]:text-[2.35rem] sm:text-4xl"
+                    : "text-[1.65rem] min-[420px]:text-[1.9rem] sm:text-3xl"
                 }`}
               >
                 {displayName}
               </Link>
               {enShort && (
-                <span className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 leading-tight mt-0.5">
+                <span className="block text-xs min-[420px]:text-sm font-semibold text-neutral-500 dark:text-neutral-400 leading-tight mt-0.5">
                   {enShort.subtitle}
                 </span>
               )}
             </div>
-            <p className="text-right text-[3.25rem] sm:text-6xl font-extrabold tabular-nums leading-none tracking-tight text-green-700 dark:text-green-400 shrink-0">
+            <p className="text-right text-[3.25rem] min-[420px]:text-[3.75rem] sm:text-6xl font-extrabold tabular-nums leading-none tracking-tight text-green-700 dark:text-green-400 shrink-0">
               {tollResult.message}
             </p>
           </div>
@@ -817,16 +796,16 @@ function HKTollCard(props: TollCardProps): JSX.Element {
           />
           {tollResult.isTransitionTime && (
             <div className="text-left py-1">
-              <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-                {t("transitionPeriod")}
+              <AlertBadge background="bg-red-100 dark:bg-red-950/80 border border-red-300 dark:border-red-500/40" text="text-red-700 dark:text-red-400">
+                {t("period.transition")}
               </AlertBadge>
             </div>
           )}
-          <div className="flex items-center justify-between gap-2 pt-1.5">
+          <div className="flex items-center justify-between gap-2 pt-1.5 min-[420px]:pt-2.5">
             <div className="min-w-0">
               <CompactTollCountdown nextChange={nextChange} />
             </div>
-            <span className="text-lg font-bold text-blue-700 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">
+            <span className="text-lg min-[420px]:text-[1.2rem] font-bold text-blue-700 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">
               {isZh ? "即時路況 →" : "Live Traffic →"}
             </span>
           </div>
@@ -849,7 +828,6 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
   const [tableVehicle, setTableVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [, startTransition] = useTransition();
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
-  const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
   const [isDebug, setIsDebug] = useState<boolean>(false);
   const [isPublicHoliday, setIsPublicHoliday] = useState<boolean>(false);
   const [isClient, setIsClient] = useState<boolean>(false);
@@ -1010,26 +988,6 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
     localStorage.setItem("hk-tunnel-sort", sortMode === SortMode.Nearest ? "nearest" : "default");
   }, [sortMode]);
 
-  const effectiveTime = useMemo(
-    () => (currentTime ? new Date(currentTime.getTime() + offsetMinutes * 60_000) : null),
-    [currentTime, offsetMinutes],
-  );
-
-  const isEffectiveHoliday = useMemo(() => {
-    if (!effectiveTime) return false;
-    return holidays.has(getHongKongDate(effectiveTime).dateString);
-  }, [effectiveTime, holidays]);
-
-  const whcPeriod = useMemo(
-    () => (isClient ? getCurrentPeriodForTunnel("whc", effectiveTime, isEffectiveHoliday) : null),
-    [isClient, effectiveTime, isEffectiveHoliday],
-  );
-
-  const whcNextChange = useMemo(
-    () => (isClient ? getNextTollChange(selectedVehicle, "whc", effectiveTime, isEffectiveHoliday, holidays) : null),
-    [isClient, selectedVehicle, effectiveTime, isEffectiveHoliday, holidays],
-  );
-
   const handleSelectVehicle = useCallback((vehicle: VehicleTypeIdentifier) => {
     setSelectedVehicle(vehicle);
     startTransition(() => {
@@ -1076,166 +1034,138 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
   );
 
   const isZh = lang === "zh";
-  const isPeakOrTransition = whcPeriod?.periodType === "peak" || whcPeriod?.periodType === "transition";
-  const periodBarColor = isPeakOrTransition
-    ? "text-red-600 dark:text-red-400 border-black/15 dark:border-white/15"
-    : "text-neutral-700 dark:text-neutral-300 border-black/15 dark:border-white/15";
 
   return (
-    <div className="fixed inset-0 sm:static flex flex-col sm:block overflow-hidden sm:overflow-visible bg-[var(--background)]">
+    <>
       <div
         id="insider-scroll-container"
-        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain sm:overflow-visible [-webkit-overflow-scrolling:touch]"
+        className="fixed inset-0 z-10 sm:static sm:z-auto min-h-0 sm:min-h-screen overflow-y-auto overscroll-y-contain sm:overflow-visible [-webkit-overflow-scrolling:touch] bg-[var(--background)] pb-[calc(8.5rem+env(safe-area-inset-bottom)+var(--hk-anchor-offset,0px))] sm:pb-0"
       >
         <SiteHeader t={t} icon="/hk-tunnels-tolls/icon.png" lang={lang} localizedRoutes={localizedRoutes} />
-        <div className="max-w-4xl mx-auto px-3 sm:px-4 pb-4">
-          {/* Compact Beta banner */}
-          <div className="mb-2 px-2.5 py-1.5 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs sm:text-sm">
-            <span className="font-bold">{t("insiderBanner.tag")}</span>
-            {" · "}
-            <a href={isZh ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/"} className="underline">
-              {t("insiderBanner.officialLink")}
-            </a>
-            {isDebug && <span className="ml-2 font-mono font-bold text-purple-700 dark:text-purple-300">[DEBUG=1]</span>}
-          </div>
-
-          {/* Compact Header + Sort Controls */}
-          <div className="flex items-center justify-between gap-2 my-2 sm:my-3">
-            <h1 className="text-xl sm:text-3xl font-bold leading-tight truncate">
-              <span className="sm:hidden">{t("appTitle")}</span>
-              <span className="hidden sm:inline">{t("pageHeading")}</span>
-            </h1>
-            <ButtonGroup size="sm" className="shrink-0">
-              <Button
-                color={sortMode === SortMode.Default ? "primary" : "default"}
-                onPress={() => setSortMode(SortMode.Default)}
-                className="text-sm font-bold"
-              >
-                {t("sortDefault")}
-              </Button>
-              <Button
-                color={sortMode === SortMode.Nearest || isLoadingLocation ? "primary" : "default"}
-                className={`text-sm font-bold ${userCoords || isLoadingLocation ? "" : "hk-tunnel-glow"}`}
-                onPress={requestNearestSort}
-                isLoading={isLoadingLocation}
-              >
-                {isZh ? "最近" : "Near"}
-              </Button>
-            </ButtonGroup>
-          </div>
-
-          {/* Crossing-Time Scrubber */}
-          <div className="grid grid-cols-4 gap-1.5 mb-2.5">
-            {TIME_OFFSETS.map((option) => (
-              <Button
-                key={option.minutes}
-                size="sm"
-                color={offsetMinutes === option.minutes ? "primary" : "default"}
-                onPress={() => setOffsetMinutes(option.minutes)}
-                className="text-sm sm:text-base font-bold h-9 min-w-0"
-              >
-                {isZh ? option.zhLabel : option.enLabel}
-              </Button>
-            ))}
-          </div>
-
-          {/* Desktop Vehicle Selector */}
-          <div className="hidden sm:block">
-            <VehicleSelector t={t} selectedVehicle={selectedVehicle} onSelectVehicle={handleSelectVehicle} />
-          </div>
-
-          {/* Current Toll Display */}
-          <div className="space-y-4">
-            {groupedTunnels.map((group, groupIndex) => {
-              const tunnels = group.tunnels;
-              if (tunnels.length === 0) return null;
-              return (
-                <div key={group.category} className="card-base-min" id={`tunnels-${group.category}`}>
-                  {groupIndex === 0 && whcPeriod ? (
-                    <div className={`rounded-lg border px-2.5 py-1.5 mb-2 text-sm font-bold truncate ${periodBarColor}`}>
-                      {t(whcPeriod.nameId)}
-                      {whcNextChange
-                        ? ` · ${whcNextChange.targetTime} ${whcNextChange.direction === TollChangeDirection.Increase ? "↑" : "↓"} ${whcNextChange.nextTollDisplay}`
-                        : ""}
-                    </div>
-                  ) : groupIndex > 0 ? (
-                    <div className="border-b border-black/15 dark:border-white/20 pb-1 mb-2">
-                      <span className="text-xl md:text-lg font-bold">{t(group.labelId)}</span>
-                    </div>
-                  ) : null}
-                  <div className="space-y-2">
-                    {tunnels.map(({ key }) => (
-                      <HKTollCard
-                        key={key}
-                        tunnelKey={key}
-                        nextChange={
-                          isClient ? getNextTollChange(selectedVehicle, key, effectiveTime, isEffectiveHoliday, holidays) : null
-                        }
-                        vehicle={selectedVehicle}
-                        currentDate={effectiveTime}
-                        isPublicHoliday={isEffectiveHoliday}
-                        isClient={isClient}
-                        journeyReadings={journeyReadings}
-                        irnSpeeds={irnSpeeds}
-                        sortMode={sortMode}
-                        userCoords={userCoords}
-                        lang={lang}
-                        isDebug={isDebug}
-                        t={t}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Individual Tunnel Tables */}
-          <div className="mt-4">
-            {timeVaryingTunnelKeys.map((key) => (
-              <TunnelTable key={key} tunnelKey={key} selectedVehicle={tableVehicle} lang={lang ?? "en"} t={t} />
-            ))}
-            <FixedTunnelsTable t={t} lang={lang ?? "en"} currentTime={effectiveTime} />
-            <FreeTunnelsTable lang={lang ?? "en"} />
-          </div>
-
-          {/* IRN Segment Map (debug=1 only) */}
-          {isDebug && (
-            <div className="mt-4">
-              <SegmentMap irnSpeeds={irnSpeeds} t={t} />
-            </div>
-          )}
-
-          {/* Last updated */}
-          <p className="text-center text-sm text-gray-500 p-4">
-            {t("lastUpdated")}
-            <span suppressHydrationWarning>
-              {currentTime
-                ? currentTime.toLocaleString(isZh ? "zh-HK" : "en-US", {
-                    timeZone: "Asia/Hong_Kong",
-                    year: "numeric",
-                    month: "2-digit",
-                    day: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                    hour12: false,
-                  })
-                : t("loading")}
-            </span>
-          </p>
+        <div className="max-w-4xl mx-auto px-3 min-[420px]:px-4 pb-4">
+        {/* Compact Beta banner */}
+        <div className="mb-2 min-[420px]:mb-3 px-3 py-1.5 min-[420px]:py-2 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs min-[420px]:text-sm sm:text-sm">
+          <span className="font-bold">{t("insiderBanner.tag")}</span>
+          {" · "}
+          <a href={isZh ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/"} className="underline">
+            {t("insiderBanner.officialLink")}
+          </a>
+          {isDebug && <span className="ml-2 font-mono font-bold text-purple-700 dark:text-purple-300">[DEBUG=1]</span>}
         </div>
+
+        {/* Compact Header + Sort Controls */}
+        <div className="flex items-center justify-between gap-2 my-2 min-[420px]:my-3">
+          <h1 className="text-xl min-[420px]:text-2xl sm:text-3xl font-bold leading-tight truncate">
+            <span className="sm:hidden">{t("appTitle")}</span>
+            <span className="hidden sm:inline">{t("pageHeading")}</span>
+          </h1>
+          <ButtonGroup size="sm" className="shrink-0">
+            <Button
+              color={sortMode === SortMode.Default ? "primary" : "default"}
+              onPress={() => setSortMode(SortMode.Default)}
+              className="text-sm min-[420px]:text-base font-bold"
+            >
+              {t("sortDefault")}
+            </Button>
+            <Button
+              color={sortMode === SortMode.Nearest || isLoadingLocation ? "primary" : "default"}
+              className={`text-sm min-[420px]:text-base font-bold ${userCoords || isLoadingLocation ? "" : "hk-tunnel-glow"}`}
+              onPress={requestNearestSort}
+              isLoading={isLoadingLocation}
+            >
+              {isZh ? "最近" : "Near"}
+            </Button>
+          </ButtonGroup>
+        </div>
+
+        {/* Desktop Vehicle Selector */}
+        <div className="hidden sm:block">
+          <VehicleSelector t={t} selectedVehicle={selectedVehicle} onSelectVehicle={handleSelectVehicle} />
+        </div>
+
+        {/* Current Toll Display */}
+        <div className="space-y-4">
+          {groupedTunnels.map((group) => {
+            const tunnels = group.tunnels;
+            if (tunnels.length === 0) return null;
+            return (
+              <div key={group.category} className="card-base-min min-[420px]:!p-3.5 sm:!p-4" id={`tunnels-${group.category}`}>
+                <div className="border-b border-black/15 dark:border-white/20 pb-1.5 mb-2 min-[420px]:mb-3">
+                  <span className="text-xl min-[420px]:text-[1.35rem] md:text-lg font-bold">{t(group.labelId)}</span>
+                </div>
+                <div className="space-y-2 min-[420px]:space-y-3">
+                  {tunnels.map(({ key }) => (
+                    <HKTollCard
+                      key={key}
+                      tunnelKey={key}
+                      nextChange={
+                        isClient ? getNextTollChange(selectedVehicle, key, currentTime, isPublicHoliday, holidays) : null
+                      }
+                      vehicle={selectedVehicle}
+                      currentDate={currentTime}
+                      isPublicHoliday={isPublicHoliday}
+                      isClient={isClient}
+                      journeyReadings={journeyReadings}
+                      irnSpeeds={irnSpeeds}
+                      sortMode={sortMode}
+                      userCoords={userCoords}
+                      lang={lang}
+                      isDebug={isDebug}
+                      t={t}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Individual Tunnel Tables */}
+        <div className="mt-4">
+          {timeVaryingTunnelKeys.map((key) => (
+            <TunnelTable key={key} tunnelKey={key} selectedVehicle={tableVehicle} lang={lang ?? "en"} t={t} />
+          ))}
+          <FixedTunnelsTable t={t} lang={lang ?? "en"} />
+          <FreeTunnelsTable lang={lang ?? "en"} />
+        </div>
+
+        {/* IRN Segment Map (debug=1 only) */}
+        {isDebug && (
+          <div className="mt-4">
+            <SegmentMap irnSpeeds={irnSpeeds} t={t} />
+          </div>
+        )}
+
+        {/* Last updated */}
+        <p className="text-center text-sm min-[420px]:text-base text-gray-500 p-4">
+          {t("lastUpdated")}
+          <span suppressHydrationWarning>
+            {currentTime
+              ? currentTime.toLocaleString(isZh ? "zh-HK" : "en-US", {
+                  timeZone: "Asia/Hong_Kong",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: false,
+                })
+              : t("loading")}
+          </span>
+        </p>
+      </div>
         <SiteFooter t={t} lang={lang} localizedRoutes={localizedRoutes} />
       </div>
 
-      {/* Docked Mobile Bottom Vehicle Bar */}
+      {/* Floating Mobile Bottom Vehicle Bar */}
       <MobileVehicleNav
         selectedVehicle={selectedVehicle}
         onSelectVehicle={handleSelectVehicle}
         lang={lang ?? "en"}
         ariaLabel={t("vehicleTypeSelection")}
       />
-    </div>
+    </>
   );
 }
 
@@ -1268,6 +1198,7 @@ export default function Page({ texts, lang, localizedRoutes }: LocaleProps): JSX
             html,
             body {
               height: 100%;
+              height: 100dvh;
               min-height: 0 !important;
               overflow: hidden;
               overscroll-behavior: none;
@@ -1275,7 +1206,7 @@ export default function Page({ texts, lang, localizedRoutes }: LocaleProps): JSX
           }
         `}</style>
       </Head>
-      <StatsCollection />
+      <StatsCollection collapseBottomAnchor />
       <HeroUIProvider>
         <ThemeProvider>
           <HKTunnelsTollsInsiderApp t={t} lang={lang} localizedRoutes={localizedRoutes} />

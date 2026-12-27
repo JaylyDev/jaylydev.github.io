@@ -23,7 +23,6 @@ import {
   getHongKongDate,
   getNextTollChange,
   getTunnelInfo,
-  isCkbFullOpen,
   isValidVehicle,
   JourneyReading,
   readingForExtraRoute,
@@ -128,7 +127,6 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
   }, [config.registryKey, config.extraRoutes, config.lengthKm, journeyReadings, irnSpeeds, currentTime]);
 
   const hubPath = getHubPagePath(lang);
-  const shortName = isZh ? config.shortName.zh : config.shortName.en;
   const officialName = isZh ? config.officialName.zh : config.officialName.en;
   const siblingTunnels = config.siblingSlugs
     .map((slug) => TUNNEL_DETAIL_BY_SLUG[slug])
@@ -136,12 +134,25 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4">
-      <nav aria-label="Breadcrumb" className="text-sm text-gray-600 dark:text-gray-300 mt-3 mb-2 flex flex-wrap gap-1.5">
-        <Link href={hubPath}>{t("pageHeading")}</Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="font-medium text-gray-900 dark:text-white">
-          {shortName}
-        </span>
+      <nav aria-label="Breadcrumb" className="my-2">
+        <Link
+          href={hubPath}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/20 bg-neutral-100 dark:bg-zinc-800 hover:bg-neutral-200 dark:hover:bg-zinc-700 px-3.5 py-2 min-h-[44px] text-base min-[420px]:text-lg font-bold text-neutral-900 dark:text-white no-underline hover:no-underline transition-colors"
+        >
+          <svg
+            className="fill-none w-5 h-5 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span>{isZh ? "返回全港隧道" : "Back to All Tunnels"}</span>
+        </Link>
       </nav>
 
       <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold my-3 text-center">
@@ -175,19 +186,11 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
                   {tollResult.message}
                 </p>
               </div>
-              {(tollResult.isTransitionTime ||
-                (config.registryKey === "central_kowloon_bypass" && !isCkbFullOpen(currentTime))) && (
+              {tollResult.isTransitionTime && (
                 <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
-                  {tollResult.isTransitionTime && (
-                    <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-                      {t("transitionPeriod")}
-                    </AlertBadge>
-                  )}
-                  {config.registryKey === "central_kowloon_bypass" && !isCkbFullOpen(currentTime) && (
-                    <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-                      {t("ckbTollStartNotice")}
-                    </AlertBadge>
-                  )}
+                  <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
+                    {t("transitionPeriod")}
+                  </AlertBadge>
                 </div>
               )}
             </div>
@@ -263,7 +266,6 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
         <SingleTunnelVehicleTable
           tunnelKey={config.registryKey}
           isFree={config.isFree}
-          currentTime={currentTime}
           lang={lang}
           t={t}
         />

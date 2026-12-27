@@ -26,6 +26,7 @@ export interface ISiteFooterParams extends ISiteGlobalParams {
 export interface IStatsCollectionParams {
   disableGoogleAds?: boolean;
   disableAnalytics?: boolean;
+  collapseBottomAnchor?: boolean;
 }
 
 export function SiteHeader({ icon, t, lang = "en", localizedRoutes }: ISiteGlobalParams) {
@@ -146,7 +147,7 @@ export function SiteFooter({ t, lang = "en", localizedRoutes, showKofi = true }:
   );
 }
 
-export function StatsCollection({ disableGoogleAds, disableAnalytics }: IStatsCollectionParams) {
+export function StatsCollection({ disableGoogleAds, disableAnalytics, collapseBottomAnchor }: IStatsCollectionParams) {
   return (
     <>
       {!disableAnalytics && <Script src="/analytics.js" strategy="afterInteractive" />}
@@ -155,6 +156,7 @@ export function StatsCollection({ disableGoogleAds, disableAnalytics }: IStatsCo
           strategy="lazyOnload"
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2533146760921020"
           crossOrigin="anonymous"
+          {...(collapseBottomAnchor ? { "data-overlays": "collapsed-bottom" } : {})}
         />
       )}
     </>

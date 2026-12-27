@@ -132,13 +132,6 @@ interface CandidateItem {
 const JOURNEY_TIME_URL = "https://resource.data.one.gov.hk/td/jss/Journeytimev2.xml";
 const IRN_SPEED_URL = "https://resource.data.one.gov.hk/td/traffic-detectors/irnAvgSpeed-all.xml";
 const REFRESH_MS = 120000;
-// Central Kowloon Bypass full commissioning and HK$8 toll start at 2026-12-06 07:00 HKT.
-export const CKB_FULL_OPEN_MS = Date.parse("2026-12-06T07:00:00+08:00");
-export const CKB_BANNER_END_MS = CKB_FULL_OPEN_MS + 7 * 24 * 60 * 60 * 1000;
-
-export function isCkbFullOpen(currentTime: Date | null): boolean {
-  return currentTime !== null && currentTime.getTime() >= CKB_FULL_OPEN_MS;
-}
 
 export function getTunnelInfo(key: HKTunnelIdentifier): TunnelInfo {
   return registryInfo.tunnels[key] as TunnelInfo;
@@ -247,9 +240,6 @@ export function getCurrentTollForTunnel(
 ): CurrentTollResult {
   const vehicle = tollData.vehicleTypes[selectedVehicle];
   const tunnel = tollData.tunnels[tunnelKey];
-  if (tunnelKey === "central_kowloon_bypass" && !isCkbFullOpen(currentTime)) {
-    return { message: "$0" };
-  }
   if (vehicle.fixedTolls && tunnelKey in vehicle.fixedTolls) {
     return { message: `$${vehicle.fixedTolls[tunnelKey as keyof typeof vehicle.fixedTolls]}` };
   }

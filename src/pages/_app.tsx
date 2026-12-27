@@ -47,7 +47,7 @@ export default function App({ Component, pageProps }: AppProps<LocaleProps>) {
   return (
     <>
       <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link
           key="favicon-ico"
           rel="icon"
