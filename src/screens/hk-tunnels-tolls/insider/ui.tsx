@@ -278,16 +278,18 @@ export function MobileVehicleNav({
     };
   }, []);
 
-  const dockPaddingClass = anchorOffset > 0 ? "hk-mobile-nav-lifted" : "hk-mobile-nav";
-
   return (
-    <div
-      style={anchorOffset > 0 ? { bottom: `${anchorOffset}px` } : undefined}
-      className={`fixed inset-x-0 bottom-0 z-40 sm:hidden pointer-events-none px-3 min-[420px]:px-4 pt-3 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/85 to-transparent ${dockPaddingClass}`}
-    >
-      <nav
+    <>
+      <div
+        aria-hidden="true"
+        style={anchorOffset > 0 ? { bottom: `${anchorOffset}px` } : undefined}
+        className="fixed inset-x-0 bottom-0 z-30 h-28 sm:hidden pointer-events-none bg-gradient-to-t from-[var(--background)] via-[var(--background)]/80 to-transparent"
+      />
+      <div
+        role="radiogroup"
         aria-label={ariaLabel}
-        className="pointer-events-auto touch-none rounded-[28px] bg-white/95 dark:bg-[rgb(28,28,30)]/95 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-lg shadow-black/15 dark:shadow-black/50 p-2 min-[420px]:p-2.5 min-h-[76px] min-[420px]:min-h-[80px] grid grid-cols-5 gap-1.5 min-[420px]:gap-2 select-none overscroll-none"
+        style={anchorOffset > 0 ? { bottom: `${anchorOffset + 6}px` } : undefined}
+        className={`fixed left-3 right-3 min-[420px]:left-4 min-[420px]:right-4 z-40 sm:hidden touch-none rounded-[28px] bg-white/95 dark:bg-[rgb(28,28,30)]/95 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-lg shadow-black/15 dark:shadow-black/50 p-2 min-[420px]:p-2.5 min-h-[76px] min-[420px]:min-h-[80px] grid grid-cols-5 gap-1.5 min-[420px]:gap-2 select-none overscroll-none ${anchorOffset > 0 ? "" : "hk-mobile-nav-pill"}`}
       >
         {MOBILE_VEHICLE_TABS.map((item) => {
           const active = selectedVehicle === item.key;
@@ -295,6 +297,8 @@ export function MobileVehicleNav({
             <button
               key={item.key}
               type="button"
+              role="radio"
+              aria-checked={active}
               onClick={() => onSelectVehicle(item.key)}
               className={`touch-manipulation rounded-[20px] py-1.5 min-[420px]:py-2 px-1 min-h-[58px] min-[420px]:min-h-[60px] flex flex-col items-center justify-center gap-1 min-[420px]:gap-1.5 text-[0.8125rem] min-[420px]:text-[0.9375rem] font-bold transition-colors ${
                 active
@@ -307,8 +311,8 @@ export function MobileVehicleNav({
             </button>
           );
         })}
-      </nav>
-    </div>
+      </div>
+    </>
   );
 }
 
