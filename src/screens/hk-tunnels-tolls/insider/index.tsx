@@ -1,10 +1,14 @@
 import Head from "next/head";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { StatsCollection, SiteFooter, SiteHeader } from "@/components/SiteFormat";
 import { useState, useEffect, useMemo, useRef, useCallback, JSX, ReactNode } from "react";
 import { Button, ButtonGroup, HeroUIProvider } from "@heroui/react";
 import { ThemeProvider } from "next-themes";
 import { createTranslateFunction, getHreflang, LocaleProps, TranslateFunction } from "@/locale/i18n";
+import { VehicleSelector } from "../components";
+import { getNextTollChange, NextTollChangeInfo, TollChangeDirection } from "../tollUtils";
+import { getTunnelPagePath, TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
 import publicHolidayData from "../data/public_holidays.json";
 import registryInfo from "../data/registry.insider.json";
 import tollData from "../data/tolls.json";
@@ -150,6 +154,54 @@ interface CurrentTollResult {
   isTransitionTime?: true;
 }
 
+interface CurrentPeriodInfo {
+  periodType: string;
+  nameId: string;
+}
+
+interface TimeOffsetOption {
+  minutes: number;
+  zhLabel: string;
+  enLabel: string;
+}
+
+interface VehicleTabItem {
+  key: VehicleTypeIdentifier;
+  icon: string;
+  zhLabel: string;
+  enLabel: string;
+}
+
+interface HarbourShortLabel {
+  code: string;
+  subtitle: string;
+}
+
+interface CompactCountdownProps {
+  nextChange: NextTollChangeInfo | null;
+}
+
+const TIME_OFFSETS: TimeOffsetOption[] = [
+  { minutes: 0, zhLabel: "現在", enLabel: "Now" },
+  { minutes: 15, zhLabel: "+15分", enLabel: "+15m" },
+  { minutes: 30, zhLabel: "+30分", enLabel: "+30m" },
+  { minutes: 60, zhLabel: "+1小時", enLabel: "+1 hr" },
+];
+
+const MOBILE_VEHICLE_TABS: VehicleTabItem[] = [
+  { key: "privateCar", icon: "🚗", zhLabel: "私家車", enLabel: "Car" },
+  { key: "motorcycle", icon: "🏍️", zhLabel: "電單車", enLabel: "Moto" },
+  { key: "taxi", icon: "🚕", zhLabel: "的士", enLabel: "Taxi" },
+  { key: "light_commercial", icon: "🚐", zhLabel: "輕貨", enLabel: "Van" },
+  { key: "commercial", icon: "🚛", zhLabel: "重貨", enLabel: "Truck" },
+];
+
+const EN_HARBOUR_SHORT_LABELS: Partial<Record<HKTunnelIdentifier, HarbourShortLabel>> = {
+  whc: { code: "WHC", subtitle: "Western" },
+  cht: { code: "CHT", subtitle: "Cross-Harbour" },
+  ehc: { code: "EHC", subtitle: "Eastern" },
+};
+
 interface BadgeColors {
   background: string;
   text: string;
@@ -167,14 +219,15 @@ interface TrafficRowsProps {
   irnSpeeds: Record<string, number> | null;
   sortMode: SortMode;
   userCoords: Coordinates | null;
+  lang?: string;
+  isDebug: boolean;
   t: TranslateFunction;
 }
 
 interface TollCardProps {
   tunnelKey: HKTunnelIdentifier;
   vehicle: VehicleTypeIdentifier;
-  priceAlert?: string;
-  tomorrowToll?: { dayType: string; time?: string; toll: string; periodName?: LocalizedString } | null;
+  nextChange: NextTollChangeInfo | null;
   currentDate: Date | null;
   isPublicHoliday: boolean;
   isClient: boolean;
@@ -182,6 +235,8 @@ interface TollCardProps {
   irnSpeeds: Record<string, number> | null;
   sortMode: SortMode;
   userCoords: Coordinates | null;
+  lang?: string;
+  isDebug: boolean;
   t: TranslateFunction;
 }
 
@@ -557,7 +612,64 @@ function getCurrentTollForTunnel(
   return { message: t("unableToCalculate") };
 }
 
+/**
+ * Returns the active tariff period metadata for a time-varying tunnel at the given time.
+ */
+function getCurrentPeriodForTunnel(
+  tunnelKey: HKTunnelIdentifier,
+  currentTime: Date | null,
+  isPublicHoliday: boolean,
+): CurrentPeriodInfo | null {
+  if (!currentTime) return null;
+  const tunnel = tollData.tunnels[tunnelKey];
+  if (!tunnel || !("timeVaryingTolls" in tunnel)) return null;
+  const { isHolidaySchedule, currentTimeStr } = getScheduleContext(currentTime, isPublicHoliday);
+  const timeSlots = isHolidaySchedule ? tunnel.timeVaryingTolls.sundays_and_holidays : tunnel.timeVaryingTolls.weekdays;
+  for (const period of timeSlots.periods) {
+    const [startTime, endTime] = period.timeRange.split(" - ");
+    if (isTimeInRange(currentTimeStr, startTime, endTime)) {
+      if (typeof period.name === "string") return null;
+      return { periodType: period.type, nameId: period.name.id };
+    }
+  }
+  return null;
+}
+
 // ─── UI components ────────────────────────────────────────────────────────────
+
+function CompactTollCountdown({ nextChange }: CompactCountdownProps): JSX.Element | null {
+  if (!nextChange) return null;
+  const isIncrease = nextChange.direction === TollChangeDirection.Increase;
+  const arrow = isIncrease ? "↑" : "↓";
+  const compactColors = isIncrease
+    ? "bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200"
+    : "bg-green-50 dark:bg-green-950/60 border-green-300 dark:border-green-400/40 text-green-800 dark:text-green-200";
+  const ringFill = isIncrease ? "text-amber-600 dark:text-amber-400" : "text-green-700 dark:text-green-400";
+  const progress = Math.max(0, Math.min(1, 1 - nextChange.minutesUntil / 60));
+  const dash = Math.round(progress * 60);
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[15.5px] sm:text-base font-bold tabular-nums whitespace-nowrap ${compactColors}`}
+    >
+      <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="3.2" />
+        <circle
+          cx="12"
+          cy="12"
+          r="9.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeDasharray={`${dash} 60`}
+          transform="rotate(-90 12 12)"
+          className={ringFill}
+        />
+      </svg>
+      <span>{`${nextChange.targetTime} ${arrow} ${nextChange.nextTollDisplay}`}</span>
+    </span>
+  );
+}
 
 function AlertBadge({ background, text, children }: AlertBadgeProps): JSX.Element {
   return (
@@ -575,13 +687,15 @@ function TrafficRows({
   irnSpeeds,
   sortMode,
   userCoords,
+  lang,
+  isDebug,
   t,
 }: TrafficRowsProps): JSX.Element | null {
   const tunnel = getTunnelInfo(tunnelKey);
   const routes = tunnel.journeyRoutes;
-  if (!routes) return null;
 
   const activeRoutes = useMemo(() => {
+    if (!routes) return [];
     if (sortMode === SortMode.Nearest && userCoords) {
       const nearIndex = nearestEntranceIndex(tunnel.entrances, userCoords);
       const towards = routes.filter((route) => route.fromEntrance === nearIndex);
@@ -589,6 +703,15 @@ function TrafficRows({
     }
     return routes;
   }, [sortMode, userCoords, routes, tunnel.entrances]);
+
+  if (activeRoutes.length === 0) return null;
+
+  const isZh = lang === "zh";
+  const unitText = isZh ? "分鐘" : "min";
+  const rows = activeRoutes.map((route) => ({
+    route,
+    reading: readingForRoute(tunnel, route, journeyReadings, irnSpeeds),
+  }));
 
   const TRAFFIC_LABEL_IDS: Record<TrafficStatus, string> = {
     [TrafficStatus.Unknown]: "traffic.unavailable",
@@ -598,113 +721,124 @@ function TrafficRows({
     [TrafficStatus.Closed]: "traffic.closed",
   };
 
-  const rows = activeRoutes
-    .map((route) => ({ route, reading: readingForRoute(tunnel, route, journeyReadings, irnSpeeds) }))
-    .filter((row): row is { route: DirectionRoute; reading: JourneyReading } => row.reading !== null);
-  if (rows.length === 0) return null;
-
   return (
     <div className="flex flex-col gap-1.5 py-1">
       {rows.map(({ route, reading }) => {
-        const colors = TRAFFIC_COLORS[reading.status];
+        const status = reading ? reading.status : TrafficStatus.Unknown;
+        const isSlow = status === TrafficStatus.Slow;
+        const isCongested = status === TrafficStatus.Congested || status === TrafficStatus.Closed;
+        const etaColorClass = isCongested
+          ? "text-red-800 dark:text-red-400"
+          : isSlow
+            ? "text-red-600 dark:text-red-300"
+            : "text-neutral-900 dark:text-neutral-100";
+        const pulse = reading ? "" : "animate-pulse";
+        const minutesLabel = reading && reading.minutes !== null ? String(reading.minutes) : "--";
+        const colors = TRAFFIC_COLORS[status];
+
         return (
           <div key={route.direction} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xl md:text-base text-gray-600 dark:text-gray-300">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[1.45rem] sm:text-xl font-bold leading-tight text-neutral-900 dark:text-neutral-100">
                 {t(`direction.${route.direction}`)}
               </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <AlertBadge background={colors.background} text={colors.text}>
-                  {t(TRAFFIC_LABEL_IDS[reading.status])}
-                </AlertBadge>
-                {reading.minutes !== null && (
-                  <AlertBadge background={colors.background} text={colors.text}>
-                    {t("traffic.minutes", String(reading.minutes))}
-                  </AlertBadge>
-                )}
-                {reading.speedKmh != null && (
-                  <AlertBadge background={colors.background} text={colors.text}>
-                    {t("traffic.speed", String(reading.speedKmh))}
-                  </AlertBadge>
-                )}
-                {reading.speedLimitKmh != null && (
-                  <AlertBadge
-                    background="bg-gray-200/80 dark:bg-gray-800 border border-gray-300 dark:border-gray-700"
-                    text="text-gray-700 dark:text-gray-300"
-                  >
-                    {t("traffic.speedLimit", String(reading.speedLimitKmh))}
-                  </AlertBadge>
-                )}
-              </div>
+              <span className={`inline-flex items-baseline whitespace-nowrap leading-tight ${etaColorClass} ${pulse}`}>
+                <span className="text-[1.75rem] sm:text-2xl font-semibold tabular-nums tracking-tight">
+                  {minutesLabel}
+                </span>
+                <span className="text-[1.35rem] sm:text-xl font-bold ml-1">{unitText}</span>
+              </span>
             </div>
-            {((reading.debugIrnSegments && reading.debugIrnSegments.length > 0) ||
-              (reading.debugIndicators && reading.debugIndicators.length > 0) ||
-              Boolean(reading.debugThresholds)) && (
-              <div className="text-xs font-mono text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-900/80 px-2.5 py-2 rounded border border-gray-200 dark:border-gray-800 flex flex-col gap-1 leading-relaxed">
-                <span className="font-bold text-gray-700 dark:text-gray-300">Debug:</span>
-                <ul className="list-disc list-inside space-y-1 pl-1">
-                  {reading.debugIrnSegments && reading.debugIrnSegments.length > 0 && (
-                    <li>
-                      <span className="font-semibold text-purple-700 dark:text-purple-300">IRN: </span>
-                      {reading.debugIrnSegments.map((s) => (
-                        <span key={s.id} className="inline-flex items-center mr-1.5">
-                          [{s.id} ({s.name}): {s.speedKmh != null ? `${s.speedKmh}km/h` : "N/A"}]
-                        </span>
-                      ))}
-                      {reading.debugGovSpeedKmh != null && reading.debugIrnMinutes != null && (
-                        <span className="font-semibold text-purple-800 dark:text-purple-200">
-                          {`-> ${reading.debugGovSpeedKmh}km/h, ${reading.debugIrnMinutes} mins`}
-                        </span>
-                      )}
-                    </li>
+            {isDebug && reading && (
+              <>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <AlertBadge background={colors.background} text={colors.text}>
+                    {t(TRAFFIC_LABEL_IDS[reading.status])}
+                  </AlertBadge>
+                  {reading.speedKmh != null && (
+                    <AlertBadge background={colors.background} text={colors.text}>
+                      {t("traffic.speed", String(reading.speedKmh))}
+                    </AlertBadge>
                   )}
-                  {reading.debugIndicators && reading.debugIndicators.length > 0 && (
-                    <li>
-                      <span className="font-semibold text-gray-700 dark:text-gray-300">JTIS: </span>
-                      {reading.debugIndicators.map((dbg) => (
-                        <span key={`${dbg.loc}-${dbg.dest}`} className="inline-flex items-center mr-1.5">
-                          [
-                          {dbg.mapUrl ? (
-                            <a
-                              href={dbg.mapUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-600 dark:text-blue-400 font-semibold underline hover:text-blue-800 dark:hover:text-blue-300"
-                              title={`Google Maps route from ${dbg.loc} to tunnel entrance`}
-                            >
-                              {dbg.loc}
-                            </a>
-                          ) : (
-                            <span className="font-semibold">{dbg.loc}</span>
+                  {reading.speedLimitKmh != null && (
+                    <AlertBadge
+                      background="bg-gray-200/80 dark:bg-gray-800 border border-gray-300 dark:border-gray-700"
+                      text="text-gray-700 dark:text-gray-300"
+                    >
+                      {t("traffic.speedLimit", String(reading.speedLimitKmh))}
+                    </AlertBadge>
+                  )}
+                </div>
+                {((reading.debugIrnSegments && reading.debugIrnSegments.length > 0) ||
+                  (reading.debugIndicators && reading.debugIndicators.length > 0) ||
+                  Boolean(reading.debugThresholds)) && (
+                  <div className="text-xs font-mono text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-900/80 px-2.5 py-2 rounded border border-gray-200 dark:border-gray-800 flex flex-col gap-1 leading-relaxed">
+                    <span className="font-bold text-gray-700 dark:text-gray-300">Debug:</span>
+                    <ul className="list-disc list-inside space-y-1 pl-1">
+                      {reading.debugIrnSegments && reading.debugIrnSegments.length > 0 && (
+                        <li>
+                          <span className="font-semibold text-purple-700 dark:text-purple-300">IRN: </span>
+                          {reading.debugIrnSegments.map((s) => (
+                            <span key={s.id} className="inline-flex items-center mr-1.5">
+                              [{s.id} ({s.name}): {s.speedKmh != null ? `${s.speedKmh}km/h` : "N/A"}]
+                            </span>
+                          ))}
+                          {reading.debugGovSpeedKmh != null && reading.debugIrnMinutes != null && (
+                            <span className="font-semibold text-purple-800 dark:text-purple-200">
+                              {`-> ${reading.debugGovSpeedKmh}km/h, ${reading.debugIrnMinutes} mins`}
+                            </span>
                           )}
-                          : {dbg.rawMinutes != null ? `${dbg.rawMinutes}m` : "N/A"}-{dbg.approachMinutes}m
-                          {dbg.netMinutes != null ? `=${dbg.netMinutes}m` : ""}]
-                        </span>
-                      ))}
-                      {reading.debugJtisMinutes != null && (
-                        <span className="font-semibold text-blue-700 dark:text-blue-300">
-                          {`-> ${reading.debugJtisMinutes} mins`}
-                        </span>
+                        </li>
                       )}
-                    </li>
-                  )}
-                  {reading.debugThresholds && (
-                    <li>
-                      <span className="inline-flex items-center gap-1 font-semibold">
-                        [
-                        <span className="text-amber-600 dark:text-amber-400">
-                          Slow: ≥{reading.debugThresholds.slowMinutes}m
-                        </span>
-                        ,{" "}
-                        <span className="text-red-600 dark:text-red-400">
-                          Congested: ≥{reading.debugThresholds.congestedMinutes}m
-                        </span>
-                        ]
-                      </span>
-                    </li>
-                  )}
-                </ul>
-              </div>
+                      {reading.debugIndicators && reading.debugIndicators.length > 0 && (
+                        <li>
+                          <span className="font-semibold text-gray-700 dark:text-gray-300">JTIS: </span>
+                          {reading.debugIndicators.map((dbg) => (
+                            <span key={`${dbg.loc}-${dbg.dest}`} className="inline-flex items-center mr-1.5">
+                              [
+                              {dbg.mapUrl ? (
+                                <a
+                                  href={dbg.mapUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 dark:text-blue-400 font-semibold underline hover:text-blue-800 dark:hover:text-blue-300"
+                                  title={`Google Maps route from ${dbg.loc} to tunnel entrance`}
+                                >
+                                  {dbg.loc}
+                                </a>
+                              ) : (
+                                <span className="font-semibold">{dbg.loc}</span>
+                              )}
+                              : {dbg.rawMinutes != null ? `${dbg.rawMinutes}m` : "N/A"}-{dbg.approachMinutes}m
+                              {dbg.netMinutes != null ? `=${dbg.netMinutes}m` : ""}]
+                            </span>
+                          ))}
+                          {reading.debugJtisMinutes != null && (
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">
+                              {`-> ${reading.debugJtisMinutes} mins`}
+                            </span>
+                          )}
+                        </li>
+                      )}
+                      {reading.debugThresholds && (
+                        <li>
+                          <span className="inline-flex items-center gap-1 font-semibold">
+                            [
+                            <span className="text-amber-600 dark:text-amber-400">
+                              Slow: ≥{reading.debugThresholds.slowMinutes}m
+                            </span>
+                            ,{" "}
+                            <span className="text-red-600 dark:text-red-400">
+                              Congested: ≥{reading.debugThresholds.congestedMinutes}m
+                            </span>
+                            ]
+                          </span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </>
             )}
           </div>
         );
@@ -714,64 +848,73 @@ function TrafficRows({
 }
 
 function HKTollCard(props: TollCardProps): JSX.Element {
-  const { tunnelKey, priceAlert, tomorrowToll, vehicle, currentDate, isPublicHoliday, isClient } = props;
-  const { journeyReadings, irnSpeeds, sortMode, userCoords, t } = props;
+  const { tunnelKey, nextChange, vehicle, currentDate, isPublicHoliday, isClient } = props;
+  const { journeyReadings, irnSpeeds, sortMode, userCoords, lang, isDebug, t } = props;
   const tollResult = getCurrentTollForTunnel(vehicle, tunnelKey, currentDate, isPublicHoliday, isClient, t);
   const tunnel = getTunnelInfo(tunnelKey);
+  const slug = TUNNEL_SLUG_BY_REGISTRY_KEY[tunnelKey];
+  const detailPath = getTunnelPagePath(slug, lang ?? "en");
+  const isZh = lang === "zh";
+  const enShort = !isZh ? EN_HARBOUR_SHORT_LABELS[tunnelKey] : undefined;
+  const displayName = enShort ? enShort.code : resolveLocalizedString(tunnel.name, t);
 
+  // Use a div wrapper so external Google Maps links in debug mode never nest inside an anchor tag.
   return (
-    <div className="flex gap-3 border-b border-black dark:border-white pb-1 last:border-b-0">
-      <span
-        className="w-1.5 self-stretch rounded-full shrink-0"
-        style={{ backgroundColor: tunnel.color }}
-        aria-hidden="true"
-      />
-      <div className="flex-1 min-w-0">
-        <div className="flex flex-row justify-between items-start gap-2">
-          <div className="text-left">
-            <span className="text-3xl md:text-2xl font-medium">{resolveLocalizedString(tunnel.name, t)}</span>
-          </div>
-          <p className="text-right text-5xl py-1 md:py-2 font-bold text-green-600">{tollResult.message}</p>
-        </div>
-        <TrafficRows
-          tunnelKey={tunnelKey}
-          journeyReadings={journeyReadings}
-          irnSpeeds={irnSpeeds}
-          sortMode={sortMode}
-          userCoords={userCoords}
-          t={t}
+    <div id={slug} className="border-b border-black/10 dark:border-white/15 pb-2.5 last:border-b-0 last:pb-0.5">
+      <div className="flex gap-3 rounded-md -mx-1 px-1 py-1">
+        <span
+          className="w-1.5 self-stretch rounded-full shrink-0"
+          style={{ backgroundColor: tunnel.color }}
+          aria-hidden="true"
         />
-        {tollResult.isTransitionTime && (
-          <div className="text-right py-1">
-            <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-              {t("transitionPeriod")}
-            </AlertBadge>
-          </div>
-        )}
-        {priceAlert && (
-          <div className="text-right">
-            <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-              {priceAlert}
-            </AlertBadge>
-          </div>
-        )}
-        {tomorrowToll && (
-          <div className="text-right pt-1">
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {t("tomorrow.label")} {tomorrowToll.dayType === "fixed" ? "" : t(tomorrowToll.dayType)}
-            </span>
-            {tomorrowToll.time && (
-              <>
-                <br />
-                <AlertBadge background="bg-blue-100 dark:bg-blue-900" text="text-blue-800 dark:text-blue-200">
-                  {t("tomorrow.from", tomorrowToll.time)}{" "}
-                  {tomorrowToll.periodName ? `: ${resolveLocalizedString(tomorrowToll.periodName, t)}: ` : ""}
-                  {tomorrowToll.toll}
-                </AlertBadge>
-              </>
+        <div className="relative flex-1 min-w-0">
+          <div className="absolute top-0 left-0 pr-28 min-w-0">
+            <Link
+              href={detailPath}
+              className="block text-[2.2rem] sm:text-4xl font-bold leading-none tracking-tight text-neutral-950 dark:text-white no-underline hover:no-underline hover:text-blue-700 dark:hover:text-blue-400"
+            >
+              {displayName}
+            </Link>
+            {enShort && (
+              <span className="block text-xs font-semibold text-neutral-500 dark:text-neutral-400 mt-0.5">
+                {enShort.subtitle}
+              </span>
             )}
           </div>
-        )}
+          <div className="flex justify-end items-start min-h-[3.3rem] sm:min-h-[3.7rem]">
+            <p className="text-right text-[3.4rem] sm:text-6xl font-extrabold tabular-nums leading-[0.9] tracking-tight text-green-700 dark:text-green-400 shrink-0">
+              {tollResult.message}
+            </p>
+          </div>
+          <TrafficRows
+            tunnelKey={tunnelKey}
+            journeyReadings={journeyReadings}
+            irnSpeeds={irnSpeeds}
+            sortMode={sortMode}
+            userCoords={userCoords}
+            lang={lang}
+            isDebug={isDebug}
+            t={t}
+          />
+          {tollResult.isTransitionTime && (
+            <div className="text-left py-1">
+              <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
+                {t("transitionPeriod")}
+              </AlertBadge>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="min-w-0">
+              <CompactTollCountdown nextChange={nextChange} />
+            </div>
+            <Link
+              href={detailPath}
+              className="text-lg font-bold text-blue-700 dark:text-blue-400 no-underline hover:underline whitespace-nowrap shrink-0"
+            >
+              {isZh ? "快拍 →" : "CCTV →"}
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -787,6 +930,8 @@ interface HKTunnelsTollsInsiderAppProps {
 function HKTunnelsTollsInsiderApp({ t, lang }: HKTunnelsTollsInsiderAppProps): JSX.Element {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
+  const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
+  const [isDebug, setIsDebug] = useState<boolean>(false);
   const [isPublicHoliday, setIsPublicHoliday] = useState<boolean>(false);
   const [isClient, setIsClient] = useState<boolean>(false);
   const [sortMode, setSortMode] = useState<SortMode>(SortMode.Default);
@@ -912,6 +1057,8 @@ function HKTunnelsTollsInsiderApp({ t, lang }: HKTunnelsTollsInsiderAppProps): J
     const searchParams = new URLSearchParams(window.location.search);
     const v = searchParams.get("vehicle") ?? localStorage.getItem("hk-tunnel-vehicle");
     if (v && isValidVehicle(v)) setSelectedVehicle(v);
+    const debugRaw = searchParams.get("debug");
+    setIsDebug(debugRaw !== null && /^\d+$/.test(debugRaw.trim()) && Number.parseInt(debugRaw.trim(), 10) === 1);
   }, []);
 
   useEffect(() => {
@@ -941,89 +1088,25 @@ function HKTunnelsTollsInsiderApp({ t, lang }: HKTunnelsTollsInsiderAppProps): J
     localStorage.setItem("hk-tunnel-sort", sortMode === SortMode.Nearest ? "nearest" : "default");
   }, [sortMode]);
 
-  const getPriceChangeAlertForTunnel = (tunnelKey: HKTunnelIdentifier): string => {
-    if (!currentTime) return "";
-    const vehicle = tollData.vehicleTypes[selectedVehicle];
-    const tunnel = tollData.tunnels[tunnelKey];
-    if (!vehicle.hasTimeVaryingToll) return "";
-    if (!tunnel || !("timeVaryingTolls" in tunnel)) return "";
-    const { isHolidaySchedule, currentTimeStr } = getScheduleContext(currentTime, isPublicHoliday);
-    const timeSlots = isHolidaySchedule
-      ? tunnel.timeVaryingTolls.sundays_and_holidays
-      : tunnel.timeVaryingTolls.weekdays;
-    let currentPeriod: TollPeriod | null = null;
-    let currentPeriodIndex = -1;
-    for (let i = 0; i < timeSlots.periods.length; i++) {
-      const period = timeSlots.periods[i];
-      const [startTime, endTime] = period.timeRange.split(" - ");
-      if (isTimeInRange(currentTimeStr, startTime, endTime)) {
-        currentPeriod = period;
-        currentPeriodIndex = i;
-        break;
-      }
-    }
-    if (!currentPeriod) return "";
-    let nextPeriodIndex = (currentPeriodIndex + 1) % timeSlots.periods.length;
-    let nextPeriod = timeSlots.periods[nextPeriodIndex];
-    while (nextPeriod && typeof nextPeriod.toll === "object") {
-      nextPeriodIndex = (nextPeriodIndex + 1) % timeSlots.periods.length;
-      nextPeriod = timeSlots.periods[nextPeriodIndex];
-      if (nextPeriodIndex === currentPeriodIndex) break;
-    }
-    if (nextPeriod && nextPeriod.toll !== currentPeriod.toll && typeof nextPeriod.toll !== "object") {
-      const nextToll = nextPeriod.toll;
-      const nextTollDisplay =
-        "multiplier" in vehicle && vehicle.multiplier
-          ? `$${Math.round(nextToll * vehicle.multiplier * 10) / 10}`
-          : `$${nextToll}`;
-      return t("priceChangeAlert", nextPeriod.timeRange.split(" - ")[0], nextTollDisplay);
-    }
-    return "";
-  };
+  const effectiveTime = useMemo(
+    () => (currentTime ? new Date(currentTime.getTime() + offsetMinutes * 60_000) : null),
+    [currentTime, offsetMinutes],
+  );
 
-  const getTomorrowTollForTunnel = (tunnelKey: HKTunnelIdentifier) => {
-    if (!currentTime) return null;
-    const vehicle = tollData.vehicleTypes[selectedVehicle];
-    const tunnel = tollData.tunnels[tunnelKey];
-    if (!vehicle.hasTimeVaryingToll) {
-      if (tunnelKey in (vehicle.fixedTolls || {})) {
-        const fixed = vehicle.fixedTolls?.[tunnelKey as keyof typeof vehicle.fixedTolls];
-        return fixed != null ? { dayType: "fixed", toll: `$${fixed}` } : null;
-      }
-      return null;
-    }
-    if (!tunnel || !("timeVaryingTolls" in tunnel)) return null;
-    const hkInfo = getHongKongDate(currentTime);
-    const tomorrowDate = new Date(hkInfo.date);
-    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-    const tomorrowHK = getHongKongDate(tomorrowDate);
-    const isTomorrowHoliday = holidays.has(tomorrowHK.dateString);
-    const isHolidaySchedule = tomorrowHK.dayOfWeek === 0 || isTomorrowHoliday;
-    const timeSlots = isHolidaySchedule
-      ? tunnel.timeVaryingTolls.sundays_and_holidays
-      : tunnel.timeVaryingTolls.weekdays;
-    const firstPeriod = timeSlots.periods[0];
-    const toll = firstPeriod.toll;
-    let tollDisplay = "";
-    if (typeof toll === "object" && "range" in toll) {
-      const [min, max] = toll.range;
-      tollDisplay =
-        "multiplier" in vehicle && vehicle.multiplier
-          ? `$${(min * vehicle.multiplier).toFixed(1)} - $${(max * vehicle.multiplier).toFixed(1)}`
-          : `$${min} - $${max}`;
-    } else if ("multiplier" in vehicle && vehicle.multiplier) {
-      tollDisplay = `$${(toll * vehicle.multiplier).toFixed(1)}`;
-    } else {
-      tollDisplay = `$${toll}`;
-    }
-    const dayTypeLabelId = isHolidaySchedule ? "tomorrow.sundaysAndHolidays" : "tomorrow.weekdays";
-    return {
-      dayType: dayTypeLabelId,
-      time: firstPeriod.timeRange.split(" - ")[0],
-      toll: tollDisplay,
-      periodName: firstPeriod.name,
-    };
-  };
+  const isEffectiveHoliday = useMemo(() => {
+    if (!effectiveTime) return false;
+    return holidays.has(getHongKongDate(effectiveTime).dateString);
+  }, [effectiveTime, holidays]);
+
+  const whcPeriod = useMemo(
+    () => (isClient ? getCurrentPeriodForTunnel("whc", effectiveTime, isEffectiveHoliday) : null),
+    [isClient, effectiveTime, isEffectiveHoliday],
+  );
+
+  const whcNextChange = useMemo(
+    () => (isClient ? getNextTollChange(selectedVehicle, "whc", effectiveTime, isEffectiveHoliday, holidays) : null),
+    [isClient, selectedVehicle, effectiveTime, isEffectiveHoliday, holidays],
+  );
 
   const requestNearestSort = () => {
     if (userCoords) {
@@ -1051,120 +1134,132 @@ function HKTunnelsTollsInsiderApp({ t, lang }: HKTunnelsTollsInsiderAppProps): J
     return tunnels;
   };
 
-  const vehicleName = resolveLocalizedString(registryInfo.vehicleTypes[selectedVehicle].name, t);
-  const vehicleDescription = registryInfo.vehicleTypes[selectedVehicle].description;
-
   const groupedTunnels = useMemo(() => {
     return TUNNEL_GROUPS.map((group) => ({ ...group, tunnels: buildGroup(group.category) }));
   }, [sortMode, userCoords]);
 
+  const isZh = lang === "zh";
+  const isPeakOrTransition = whcPeriod?.periodType === "peak" || whcPeriod?.periodType === "transition";
+  const periodBarColor = isPeakOrTransition
+    ? "text-red-600 dark:text-red-400 border-black/15 dark:border-white/15"
+    : "text-neutral-700 dark:text-neutral-300 border-black/15 dark:border-white/15";
+
   return (
-    <div className="max-w-4xl mx-auto px-2">
-      {/* Beta banner */}
-      <div className="mx-2 mb-4 p-2 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center">
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 pb-24 sm:pb-4">
+      {/* Compact Beta banner */}
+      <div className="mb-2 px-2.5 py-1.5 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs sm:text-sm">
         <span className="font-bold">{t("insiderBanner.tag")}</span>
-        {": "}
-        {t("insiderBanner.text")}
-        <a href={lang === "zh" ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/"} className="underline ml-1">
+        {" · "}
+        <a href={isZh ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/"} className="underline">
           {t("insiderBanner.officialLink")}
         </a>
+        {isDebug && <span className="ml-2 font-mono font-bold text-purple-700 dark:text-purple-300">[DEBUG=1]</span>}
       </div>
 
-      {/* Page heading */}
-      <h1 className="text-center m-2 md:m-4 text-3xl md:text-4xl font-bold md:p-2">{t("pageHeading")}</h1>
+      {/* Compact Header + Sort Controls */}
+      <div className="flex items-center justify-between gap-2 my-2 sm:my-3">
+        <h1 className="text-xl sm:text-3xl font-bold leading-tight truncate">
+          <span className="sm:hidden">{t("appTitle")}</span>
+          <span className="hidden sm:inline">{t("pageHeading")}</span>
+        </h1>
+        <ButtonGroup size="sm" className="shrink-0">
+          <Button
+            color={sortMode === SortMode.Default ? "primary" : "default"}
+            onPress={() => setSortMode(SortMode.Default)}
+            className="text-sm font-bold"
+          >
+            {t("sortDefault")}
+          </Button>
+          <Button
+            color={sortMode === SortMode.Nearest || isLoadingLocation ? "primary" : "default"}
+            className={`text-sm font-bold ${userCoords || isLoadingLocation ? "" : "hk-tunnel-glow"}`}
+            onPress={requestNearestSort}
+            isLoading={isLoadingLocation}
+          >
+            {isZh ? "最近" : "Near"}
+          </Button>
+        </ButtonGroup>
+      </div>
+
+      {/* Crossing-Time Scrubber */}
+      <div className="grid grid-cols-4 gap-1.5 mb-2.5">
+        {TIME_OFFSETS.map((option) => (
+          <Button
+            key={option.minutes}
+            size="sm"
+            color={offsetMinutes === option.minutes ? "primary" : "default"}
+            onPress={() => setOffsetMinutes(option.minutes)}
+            className="text-sm sm:text-base font-bold h-9 min-w-0"
+          >
+            {isZh ? option.zhLabel : option.enLabel}
+          </Button>
+        ))}
+      </div>
+
+      {/* Desktop Vehicle Selector */}
+      <div className="hidden sm:block">
+        <VehicleSelector t={t} selectedVehicle={selectedVehicle} onSelectVehicle={setSelectedVehicle} />
+      </div>
 
       {/* Current Toll Display */}
-      <div className="card-base-min mb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xl md:text-lg font-semibold">
-            {t("currentToll")} - {vehicleName}{" "}
-            {vehicleDescription ? `(${resolveLocalizedString(vehicleDescription, t)})` : ""}
-          </h3>
-          <ButtonGroup>
-            <Button
-              color={sortMode === SortMode.Default ? "primary" : "default"}
-              onPress={() => setSortMode(SortMode.Default)}
-              className="text-xl md:text-lg"
-            >
-              {t("sortDefault")}
-            </Button>
-            <Button
-              color={sortMode === SortMode.Nearest || isLoadingLocation ? "primary" : "default"}
-              className={`text-xl md:text-lg ${userCoords || isLoadingLocation ? "" : "hk-tunnel-glow"}`}
-              onPress={requestNearestSort}
-              isLoading={isLoadingLocation}
-            >
-              {t("sortNearest")}
-            </Button>
-          </ButtonGroup>
-        </div>
-        <div className="mt-2 space-y-4">
-          {groupedTunnels.map((group) => {
-            const tunnels = group.tunnels;
-            if (tunnels.length === 0) return null;
-            return (
-              <div key={group.category}>
-                <div className="border-b border-black/20 dark:border-white/20 pb-1 mb-2">
-                  <span className="text-2xl md:text-lg font-bold">{t(group.labelId)}</span>
+      <div className="space-y-4">
+        {groupedTunnels.map((group, groupIndex) => {
+          const tunnels = group.tunnels;
+          if (tunnels.length === 0) return null;
+          return (
+            <div key={group.category} className="card-base-min" id={`tunnels-${group.category}`}>
+              {groupIndex === 0 && whcPeriod ? (
+                <div className={`rounded-lg border px-2.5 py-1.5 mb-2 text-sm font-bold truncate ${periodBarColor}`}>
+                  {t(whcPeriod.nameId)}
+                  {whcNextChange
+                    ? ` · ${whcNextChange.targetTime} ${whcNextChange.direction === TollChangeDirection.Increase ? "↑" : "↓"} ${whcNextChange.nextTollDisplay}`
+                    : ""}
                 </div>
-                <div className="space-y-2">
-                  {tunnels.map(({ key }) => (
-                    <HKTollCard
-                      key={key}
-                      tunnelKey={key}
-                      priceAlert={getPriceChangeAlertForTunnel(key)}
-                      tomorrowToll={getTomorrowTollForTunnel(key)}
-                      vehicle={selectedVehicle}
-                      currentDate={currentTime}
-                      isPublicHoliday={isPublicHoliday}
-                      isClient={isClient}
-                      journeyReadings={journeyReadings}
-                      irnSpeeds={irnSpeeds}
-                      sortMode={sortMode}
-                      userCoords={userCoords}
-                      t={t}
-                    />
-                  ))}
+              ) : groupIndex > 0 ? (
+                <div className="border-b border-black/15 dark:border-white/20 pb-1 mb-2">
+                  <span className="text-xl md:text-lg font-bold">{t(group.labelId)}</span>
                 </div>
+              ) : null}
+              <div className="space-y-2">
+                {tunnels.map(({ key }) => (
+                  <HKTollCard
+                    key={key}
+                    tunnelKey={key}
+                    nextChange={
+                      isClient ? getNextTollChange(selectedVehicle, key, effectiveTime, isEffectiveHoliday, holidays) : null
+                    }
+                    vehicle={selectedVehicle}
+                    currentDate={effectiveTime}
+                    isPublicHoliday={isEffectiveHoliday}
+                    isClient={isClient}
+                    journeyReadings={journeyReadings}
+                    irnSpeeds={irnSpeeds}
+                    sortMode={sortMode}
+                    userCoords={userCoords}
+                    lang={lang}
+                    isDebug={isDebug}
+                    t={t}
+                  />
+                ))}
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Vehicle Type Selection */}
-      <div className="card-base-min mb-8">
-        <h3 className="text-xl md:text-lg font-semibold mb-2">{t("vehicleTypeSelection")}</h3>
-        <div className="grid grid-cols-2 gap-4">
-          {Object.entries(tollData.vehicleTypes).map(([key], index, array) => {
-            if (!isValidVehicle(key)) return null;
-            const vehicle = resolveLocalizedString(registryInfo.vehicleTypes[key].name, t);
-            return (
-              <Button
-                key={key}
-                color={selectedVehicle === key ? "primary" : "default"}
-                size="lg"
-                className={`text-xl md:text-lg ${
-                  array.length % 2 === 1 && index === array.length - 1 ? "col-span-2" : ""
-                }`}
-                onPress={() => setSelectedVehicle(key)}
-              >
-                {vehicle}
-              </Button>
-            );
-          })}
+      {/* IRN Segment Map (debug=1 only) */}
+      {isDebug && (
+        <div className="mt-4">
+          <SegmentMap irnSpeeds={irnSpeeds} t={t} />
         </div>
-      </div>
-
-      {/* IRN Segment Map */}
-      <SegmentMap irnSpeeds={irnSpeeds} t={t} />
+      )}
 
       {/* Last updated */}
       <p className="text-center text-sm text-gray-500 p-4">
         {t("lastUpdated")}
         <span suppressHydrationWarning>
           {currentTime
-            ? currentTime.toLocaleString(lang === "zh" ? "zh-HK" : "en-US", {
+            ? currentTime.toLocaleString(isZh ? "zh-HK" : "en-US", {
                 timeZone: "Asia/Hong_Kong",
                 year: "numeric",
                 month: "2-digit",
@@ -1177,6 +1272,33 @@ function HKTunnelsTollsInsiderApp({ t, lang }: HKTunnelsTollsInsiderAppProps): J
             : t("loading")}
         </span>
       </p>
+
+      {/* Sticky Mobile Bottom Vehicle Bar */}
+      <nav
+        aria-label={t("vehicleTypeSelection")}
+        className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 dark:bg-[rgb(23,23,23)]/95 backdrop-blur border-t border-black/15 dark:border-white/20 px-1.5 py-1.5 grid grid-cols-5 gap-1"
+      >
+        {MOBILE_VEHICLE_TABS.map((item) => {
+          const active = selectedVehicle === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setSelectedVehicle(item.key)}
+              className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[13px] font-bold transition-colors ${
+                active
+                  ? "bg-primary text-white"
+                  : "bg-neutral-100 dark:bg-zinc-800 text-neutral-800 dark:text-zinc-200"
+              }`}
+            >
+              <span className="text-xl leading-none" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="leading-tight whitespace-nowrap">{isZh ? item.zhLabel : item.enLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
