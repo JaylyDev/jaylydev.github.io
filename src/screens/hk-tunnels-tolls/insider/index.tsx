@@ -2,6 +2,7 @@ import Head from "next/head";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { StatsCollection, SiteFooter, SiteHeader } from "@/components/SiteFormat";
+import { HorizontalBannerAdUnit } from "@/components/AdUnit";
 import { useState, useEffect, useMemo, useRef, useCallback, useTransition, JSX, ReactNode } from "react";
 import { Button, ButtonGroup, HeroUIProvider } from "@heroui/react";
 import { ThemeProvider } from "next-themes";
@@ -1077,6 +1078,9 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
             </Button>
           </ButtonGroup>
         </div>
+
+        {/* Horizontal Responsive Banner below Title */}
+        <HorizontalBannerAdUnit />
 
         {/* Desktop Vehicle Selector */}
         <div className="hidden sm:block">
