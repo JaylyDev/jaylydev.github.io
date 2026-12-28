@@ -400,7 +400,7 @@ function HKTunnelsTollsApp({
     const evaluate = (ad: Element | null) => {
       if (hasHiddenVignette || hideTimer !== null) return;
       if (!isVignetteAd(ad) || !isVisible(ad)) return;
-      const delayMs = 3000 + Math.floor(Math.random() * 4001);
+      const delayMs = 1000 + Math.floor(Math.random() * 4001);
       hideTimer = window.setTimeout(() => {
         hideTimer = null;
         if (ad.isConnected) {
