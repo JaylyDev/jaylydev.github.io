@@ -3,6 +3,7 @@
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-TW", "path": "/zh/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/" },
                 { "lang": "en", "path": "/" }
             ]
         },

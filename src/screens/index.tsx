@@ -189,6 +189,8 @@ function PageHeadMetadata({ t }: TranslateProps) {
       <meta name="impact-site-verification" value="c1ee3987-d10a-4d14-83c6-60fb85f29abd" />
       <link rel="canonical" href="https://jaylydev.github.io/" />
       <link rel="alternate" hrefLang="zh" href="https://jaylydev.github.io/zh/" />
+      <link rel="alternate" hrefLang="zh-CN" href="https://jaylydev.github.io/zh-hans/" />
+      <link rel="alternate" hrefLang="zh-Hans" href="https://jaylydev.github.io/zh-hans/" />
       <link rel="alternate" hrefLang="en" href="https://jaylydev.github.io" />
     </Head>
   );
