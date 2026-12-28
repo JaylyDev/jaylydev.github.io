@@ -1,14 +1,14 @@
 import React, { JSX, useEffect, useState } from "react";
 import { NextTollChangeInfo, TollChangeDirection, TrafficStatus } from "../tollUtils";
-import { TunnelCamera, VehicleTypeIdentifier } from "../tunnelData";
+import { getLocalizedText, isChineseLocale, TunnelCamera, VehicleTypeIdentifier } from "../tunnelData";
 import { BadgeColors } from "../components";
 
 export function getInsiderHubPath(lang: string): string {
-  return lang === "zh" ? "/zh/hk-tunnels-tolls/insider/" : "/hk-tunnels-tolls/insider/";
+  return isChineseLocale(lang) ? `/${lang}/hk-tunnels-tolls/insider/` : "/hk-tunnels-tolls/insider/";
 }
 
 export function getInsiderTunnelPagePath(slug: string, lang: string): string {
-  return lang === "zh" ? `/zh/hk-tunnels-tolls/insider/${slug}/` : `/hk-tunnels-tolls/insider/${slug}/`;
+  return isChineseLocale(lang) ? `/${lang}/hk-tunnels-tolls/insider/${slug}/` : `/hk-tunnels-tolls/insider/${slug}/`;
 }
 
 export const ETA_BADGE_COLORS: Record<TrafficStatus, BadgeColors> = {
@@ -37,15 +37,16 @@ export const ETA_BADGE_COLORS: Record<TrafficStatus, BadgeColors> = {
 export interface VehicleTabItem {
   key: VehicleTypeIdentifier;
   zhLabel: string;
+  zhHansLabel: string;
   enLabel: string;
 }
 
 export const MOBILE_VEHICLE_TABS: VehicleTabItem[] = [
-  { key: "privateCar", zhLabel: "私家車", enLabel: "Car" },
-  { key: "motorcycle", zhLabel: "電單車", enLabel: "Moto" },
-  { key: "taxi", zhLabel: "的士", enLabel: "Taxi" },
-  { key: "light_commercial", zhLabel: "輕貨", enLabel: "Van" },
-  { key: "commercial", zhLabel: "重貨", enLabel: "Truck" },
+  { key: "privateCar", zhLabel: "私家車", zhHansLabel: "私家车", enLabel: "Car" },
+  { key: "motorcycle", zhLabel: "電單車", zhHansLabel: "摩托车", enLabel: "Moto" },
+  { key: "taxi", zhLabel: "的士", zhHansLabel: "出租车", enLabel: "Taxi" },
+  { key: "light_commercial", zhLabel: "輕貨", zhHansLabel: "轻货", enLabel: "Van" },
+  { key: "commercial", zhLabel: "重貨", zhHansLabel: "重货", enLabel: "Truck" },
 ];
 
 export interface VehicleIconProps {
@@ -226,7 +227,7 @@ export interface TrafficEtaBadgeProps {
 
 export function TrafficEtaBadge({ status, minutes, lang, isLoading }: TrafficEtaBadgeProps): JSX.Element {
   const colors = ETA_BADGE_COLORS[status];
-  const unitText = lang === "zh" ? "分鐘" : "min";
+  const unitText = lang === "zh-hans" ? "分钟" : lang === "zh" ? "分鐘" : "min";
   const minutesLabel = minutes !== null ? String(minutes) : "--";
   const pulse = isLoading ? "animate-pulse" : "";
   return (
@@ -251,7 +252,6 @@ export function MobileVehicleNav({
   lang,
   ariaLabel,
 }: MobileVehicleNavProps): JSX.Element {
-  const isZh = lang === "zh";
   const [anchorOffset, setAnchorOffset] = useState<number>(0);
 
   useEffect(() => {
@@ -307,7 +307,9 @@ export function MobileVehicleNav({
               }`}
             >
               <VehicleIcon vehicle={item.key} className="w-7 h-7 min-[420px]:w-9 min-[420px]:h-9 shrink-0" />
-              <span className="leading-tight whitespace-nowrap">{isZh ? item.zhLabel : item.enLabel}</span>
+              <span className="leading-tight whitespace-nowrap">
+                {lang === "zh-hans" ? item.zhHansLabel : lang === "zh" ? item.zhLabel : item.enLabel}
+              </span>
             </button>
           );
         })}
@@ -325,6 +327,7 @@ export const InsiderCctvGrid = React.memo(function InsiderCctvGrid({
   cameras,
   lang,
 }: InsiderCctvGridProps): JSX.Element | null {
+  const isZhHans = lang === "zh-hans";
   const isZh = lang === "zh";
   const [refreshTick, setRefreshTick] = useState<number>(0);
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
@@ -343,15 +346,23 @@ export const InsiderCctvGrid = React.memo(function InsiderCctvGrid({
     <section className="card-base-min min-[420px]:!p-3.5 sm:!p-4 mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-1 mb-3">
         <h2 className="text-xl md:text-lg font-semibold">
-          {isZh ? `即時交通快拍（${cameras.length}）` : `Live traffic cameras (${cameras.length})`}
+          {isZhHans
+            ? `实时交通快拍（${cameras.length}）`
+            : isZh
+              ? `即時交通快拍（${cameras.length}）`
+              : `Live traffic cameras (${cameras.length})`}
         </h2>
         <span className="text-xs min-[420px]:text-sm sm:text-sm text-gray-500 dark:text-gray-400">
-          {isZh ? "運輸署每 2 分鐘更新" : "Transport Department, updated every 2 min"}
+          {isZhHans
+            ? "运输署每 2 分钟更新"
+            : isZh
+              ? "運輸署每 2 分鐘更新"
+              : "Transport Department, updated every 2 min"}
         </span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {cameras.map((cam) => {
-          const label = isZh ? cam.label.zh : cam.label.en;
+          const label = getLocalizedText(cam.label, lang);
           const imgSrc =
             refreshTick > 0
               ? `https://tdcctv.data.one.gov.hk/${cam.id}.JPG?t=${refreshTick}`
@@ -365,7 +376,11 @@ export const InsiderCctvGrid = React.memo(function InsiderCctvGrid({
               <div className="aspect-[4/3] w-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center overflow-hidden">
                 {hasFailed ? (
                   <span className="text-xs text-gray-500 dark:text-gray-400 px-3 text-center">
-                    {isZh ? "暫時無法載入交通快拍" : "Traffic snapshot temporarily unavailable"}
+                    {isZhHans
+                      ? "暂时无法加载交通快拍"
+                      : isZh
+                        ? "暫時無法載入交通快拍"
+                        : "Traffic snapshot temporarily unavailable"}
                   </span>
                 ) : (
                   <img

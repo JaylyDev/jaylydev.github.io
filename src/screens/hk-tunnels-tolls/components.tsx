@@ -6,9 +6,11 @@ import registryInfo from "./data/registry.json";
 import tollData from "./data/tolls.json";
 import {
   FREE_GOVERNMENT_TUNNELS,
+  getLocalizedText,
   getTunnelPagePath,
   HKTunnelIdentifier,
   HUB_FAQ_ITEMS,
+  isChineseLocale,
   SITE_URL,
   TUNNEL_SLUG_BY_REGISTRY_KEY,
   TunnelCamera,
@@ -125,7 +127,8 @@ export interface NextTollCountdownProps {
 
 export function NextTollCountdown({ nextChange, lang }: NextTollCountdownProps): JSX.Element | null {
   if (!nextChange) return null;
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   const isIncrease = nextChange.direction === TollChangeDirection.Increase;
   const arrow = isIncrease ? "↑" : "↓";
   const colorClasses = isIncrease
@@ -134,11 +137,12 @@ export function NextTollCountdown({ nextChange, lang }: NextTollCountdownProps):
 
   const hours = Math.floor(nextChange.minutesUntil / 60);
   const mins = nextChange.minutesUntil % 60;
+  const hourUnit = isZhHans ? "小时" : "小時";
   const durationLabel = isZh
     ? hours > 0
       ? mins > 0
-        ? `${hours}小時${mins}分`
-        : `${hours}小時`
+        ? `${hours}${hourUnit}${mins}分`
+        : `${hours}${hourUnit}`
       : `${mins}分`
     : hours > 0
       ? mins > 0
@@ -147,7 +151,7 @@ export function NextTollCountdown({ nextChange, lang }: NextTollCountdownProps):
       : `${mins} min`;
 
   const text = isZh
-    ? `${nextChange.targetTime} (${durationLabel}後) ${arrow} ${nextChange.nextTollDisplay}`
+    ? `${nextChange.targetTime} (${durationLabel}${isZhHans ? "后" : "後"}) ${arrow} ${nextChange.nextTollDisplay}`
     : `${nextChange.targetTime} (in ${durationLabel}) ${arrow} ${nextChange.nextTollDisplay}`;
 
   return (
@@ -163,6 +167,7 @@ export interface TunnelTableProps {
   lang: string;
   t: TranslateFunction;
   showDetailLink?: boolean;
+  getDetailPath?: (slug: string, lang: string) => string;
 }
 
 export const TunnelTable = React.memo(function TunnelTable({
@@ -171,6 +176,7 @@ export const TunnelTable = React.memo(function TunnelTable({
   lang,
   t,
   showDetailLink = true,
+  getDetailPath = getTunnelPagePath,
 }: TunnelTableProps): JSX.Element {
   const tunnel = tollData.tunnels[tunnelKey];
   const vehicle = tollData.vehicleTypes[selectedVehicle];
@@ -255,8 +261,12 @@ export const TunnelTable = React.memo(function TunnelTable({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-1 mb-4">
         <h2 className="text-xl md:text-lg font-semibold">{t("tollRates", tunnelName)}</h2>
         {showDetailLink && (
-          <Link href={getTunnelPagePath(slug, lang)} className="text-sm font-medium">
-            {lang === "zh" ? `${tunnelName}詳情及鏡頭 →` : `${tunnelName} Details & CCTV →`}
+          <Link href={getDetailPath(slug, lang)} className="text-sm font-medium">
+            {lang === "zh-hans"
+              ? `${tunnelName}详情及镜头 →`
+              : lang === "zh"
+                ? `${tunnelName}詳情及鏡頭 →`
+                : `${tunnelName} Details & CCTV →`}
           </Link>
         )}
       </div>
@@ -285,15 +295,16 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
   lang,
   t,
 }: SingleTunnelVehicleTableProps): JSX.Element {
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   const vehicleKeys = Object.keys(tollData.vehicleTypes).filter(isValidVehicle);
 
   const getRateSummary = (vKey: VehicleTypeIdentifier): string => {
-    if (isFree || !tunnelKey) return isZh ? "$0（免費）" : "$0 (free)";
+    if (isFree || !tunnelKey) return isZhHans ? "$0（免费）" : isZh ? "$0（免費）" : "$0 (free)";
     const vData = tollData.vehicleTypes[vKey];
     if (vData.fixedTolls && tunnelKey in vData.fixedTolls) {
       const amount = vData.fixedTolls[tunnelKey as keyof typeof vData.fixedTolls];
-      return isZh ? `$${amount}（全日劃一）` : `$${amount} (flat rate)`;
+      return isZhHans ? `$${amount}（全日划一）` : isZh ? `$${amount}（全日劃一）` : `$${amount} (flat rate)`;
     }
     if (tunnelKey) {
       const entry = tollData.tunnels[tunnelKey];
@@ -304,7 +315,11 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
         const mult = "multiplier" in vData ? vData.multiplier : 1;
         const min = Math.round(Math.min(...nums) * mult * 10) / 10;
         const max = Math.round(Math.max(...nums) * mult * 10) / 10;
-        return isZh ? `$${min} - $${max}（按時段變動）` : `$${min} to $${max} (time-varying)`;
+        return isZhHans
+          ? `$${min} - $${max}（按时段变动）`
+          : isZh
+            ? `$${min} - $${max}（按時段變動）`
+            : `$${min} to $${max} (time-varying)`;
       }
     }
     return "-";
@@ -313,14 +328,14 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
   return (
     <section className="card-base-min mb-4 hk-below-fold-section">
       <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-        {isZh ? "各車輛類型收費" : "Tolls by vehicle class"}
+        {isZhHans ? "各车辆类型收费" : isZh ? "各車輛類型收費" : "Tolls by vehicle class"}
       </h2>
       <div className="hk-table-scroll">
         <table className="w-full min-w-[300px] text-sm sm:text-base">
           <thead>
             <tr>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
-                {isZh ? "車輛類型" : "Vehicle class"}
+                {isZhHans ? "车辆类型" : isZh ? "車輛類型" : "Vehicle class"}
               </th>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
                 {t("tableHeaderToll")}
@@ -357,11 +372,13 @@ export const SingleTunnelVehicleTable = React.memo(function SingleTunnelVehicleT
 export interface FixedTunnelsTableProps {
   t: TranslateFunction;
   lang: string;
+  getDetailPath?: (slug: string, lang: string) => string;
 }
 
 export const FixedTunnelsTable = React.memo(function FixedTunnelsTable({
   t,
   lang,
+  getDetailPath = getTunnelPagePath,
 }: FixedTunnelsTableProps): JSX.Element {
   const fixedTunnelKeys = Object.keys(tollData.tunnels).filter(
     (key): key is HKTunnelIdentifier => isValidTunnel(key) && !("timeVaryingTolls" in tollData.tunnels[key]),
@@ -392,7 +409,7 @@ export const FixedTunnelsTable = React.memo(function FixedTunnelsTable({
               return (
                 <tr key={tKey}>
                   <td className="px-3 sm:px-4 py-3 whitespace-nowrap font-medium">
-                    <Link href={getTunnelPagePath(slug, lang)}>{tName}</Link>
+                    <Link href={getDetailPath(slug, lang)}>{tName}</Link>
                   </td>
                   {vehicleKeys.map((vKey) => {
                     const vData = tollData.vehicleTypes[vKey];
@@ -418,20 +435,27 @@ export const FixedTunnelsTable = React.memo(function FixedTunnelsTable({
 
 export interface FreeTunnelsTableProps {
   lang: string;
+  getDetailPath?: (slug: string, lang: string) => string;
 }
 
-export const FreeTunnelsTable = React.memo(function FreeTunnelsTable({ lang }: FreeTunnelsTableProps): JSX.Element {
-  const isZh = lang === "zh";
+export const FreeTunnelsTable = React.memo(function FreeTunnelsTable({
+  lang,
+  getDetailPath = getTunnelPagePath,
+}: FreeTunnelsTableProps): JSX.Element {
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
 
   return (
     <section className="card-base-min mb-4 hk-below-fold-section" id="free-government-tunnels">
       <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-        {isZh ? "免費政府隧道" : "Free government tunnels in Hong Kong"}
+        {isZhHans ? "免费政府隧道" : isZh ? "免費政府隧道" : "Free government tunnels in Hong Kong"}
       </h2>
       <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
-        {isZh
-          ? "以下 8 條政府行車隧道全日免費，所有車輛類型均無須繳費。"
-          : "These 8 government road tunnels charge no toll for any vehicle class."}
+        {isZhHans
+          ? "以下 8 条政府行车隧道全日免费，所有车辆类型均无须缴费。"
+          : isZh
+            ? "以下 8 條政府行車隧道全日免費，所有車輛類型均無須繳費。"
+            : "These 8 government road tunnels charge no toll for any vehicle class."}
       </p>
       <div className="hk-table-scroll">
         <table className="w-full min-w-[440px] text-sm sm:text-base">
@@ -441,7 +465,7 @@ export const FreeTunnelsTable = React.memo(function FreeTunnelsTable({ lang }: F
                 {isZh ? "隧道" : "Tunnel"}
               </th>
               <th className="px-3 sm:px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider">
-                {isZh ? "連接路段及備註" : "Route and notes"}
+                {isZhHans ? "连接路段及备注" : isZh ? "連接路段及備註" : "Route and notes"}
               </th>
             </tr>
           </thead>
@@ -450,17 +474,15 @@ export const FreeTunnelsTable = React.memo(function FreeTunnelsTable({ lang }: F
               <tr key={entry.name.en}>
                 <td className="px-3 sm:px-4 py-3 whitespace-nowrap font-medium">
                   {entry.slug ? (
-                    <Link href={getTunnelPagePath(entry.slug, lang)}>{isZh ? entry.name.zh : entry.name.en}</Link>
-                  ) : isZh ? (
-                    entry.name.zh
+                    <Link href={getDetailPath(entry.slug, lang)}>{getLocalizedText(entry.name, lang)}</Link>
                   ) : (
-                    entry.name.en
+                    getLocalizedText(entry.name, lang)
                   )}
                 </td>
                 <td className="px-3 sm:px-4 py-3">
-                  <div>{isZh ? entry.connectingRoads.zh : entry.connectingRoads.en}</div>
+                  <div>{getLocalizedText(entry.connectingRoads, lang)}</div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
-                    {isZh ? entry.note.zh : entry.note.en}
+                    {getLocalizedText(entry.note, lang)}
                   </div>
                 </td>
               </tr>
@@ -477,18 +499,19 @@ export interface FaqSectionProps {
 }
 
 export const FaqSection = React.memo(function FaqSection({ lang }: FaqSectionProps): JSX.Element {
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   return (
     <section className="card-base-min mb-4 hk-below-fold-section" id="faq">
       <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-        {isZh ? "常見問題" : "Frequently asked questions"}
+        {isZhHans ? "常见问题" : isZh ? "常見問題" : "Frequently asked questions"}
       </h2>
       <div className="divide-y divide-gray-200 dark:divide-gray-700">
         {HUB_FAQ_ITEMS.map((item, idx) => (
           <div key={idx} className="py-3 first:pt-1 last:pb-1">
-            <h3 className="text-base font-semibold mb-1">{isZh ? item.question.zh : item.question.en}</h3>
+            <h3 className="text-base font-semibold mb-1">{getLocalizedText(item.question, lang)}</h3>
             <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 leading-relaxed">
-              {isZh ? item.answer.zh : item.answer.en}
+              {getLocalizedText(item.answer, lang)}
             </p>
           </div>
         ))}
@@ -506,7 +529,8 @@ export const TunnelCctvGrid = React.memo(function TunnelCctvGrid({
   cameras,
   lang,
 }: TunnelCctvGridProps): JSX.Element | null {
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   const [refreshTick, setRefreshTick] = useState<number>(0);
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
 
@@ -524,15 +548,19 @@ export const TunnelCctvGrid = React.memo(function TunnelCctvGrid({
     <section className="card-base-min mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-1 mb-3">
         <h2 className="text-xl md:text-lg font-semibold">
-          {isZh ? "即時交通快拍" : "Live traffic cameras"}
+          {isZhHans ? "实时交通快拍" : isZh ? "即時交通快拍" : "Live traffic cameras"}
         </h2>
         <span className="text-xs text-gray-500 dark:text-gray-400">
-          {isZh ? "運輸署每 2 分鐘更新" : "Transport Department, updated every 2 min"}
+          {isZhHans
+            ? "运输署每 2 分钟更新"
+            : isZh
+              ? "運輸署每 2 分鐘更新"
+              : "Transport Department, updated every 2 min"}
         </span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {cameras.map((cam) => {
-          const label = isZh ? cam.label.zh : cam.label.en;
+          const label = getLocalizedText(cam.label, lang);
           const imgSrc =
             refreshTick > 0
               ? `https://tdcctv.data.one.gov.hk/${cam.id}.JPG?t=${refreshTick}`
@@ -546,7 +574,11 @@ export const TunnelCctvGrid = React.memo(function TunnelCctvGrid({
               <div className="aspect-[4/3] w-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center overflow-hidden">
                 {hasFailed ? (
                   <span className="text-xs text-gray-500 dark:text-gray-400 px-3 text-center">
-                    {isZh ? "暫時無法載入交通快拍" : "Traffic snapshot temporarily unavailable"}
+                    {isZhHans
+                      ? "暂时无法加载交通快拍"
+                      : isZh
+                        ? "暫時無法載入交通快拍"
+                        : "Traffic snapshot temporarily unavailable"}
                   </span>
                 ) : (
                   <img

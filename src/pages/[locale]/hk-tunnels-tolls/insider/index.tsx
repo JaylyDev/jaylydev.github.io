@@ -34,6 +34,8 @@ export const getStaticProps: GetStaticProps<LocaleProps> = async ({ params }) =>
   // set hreflang to be more region specific.
   if (locale === "zh") {
     props.hreflang = "zh-HK";
+  } else if (locale === "zh-hans") {
+    props.hreflang = "zh-CN";
   }
 
   return {

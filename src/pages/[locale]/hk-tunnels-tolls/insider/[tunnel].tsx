@@ -39,6 +39,8 @@ export const getStaticProps: GetStaticProps<InsiderTunnelDetailScreenProps> = as
 
   if (locale === "zh") {
     localeProps.hreflang = "zh-HK";
+  } else if (locale === "zh-hans") {
+    localeProps.hreflang = "zh-CN";
   }
 
   localeProps.localizedRoutes = [
