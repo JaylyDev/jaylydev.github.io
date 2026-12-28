@@ -67,14 +67,14 @@ export function HorizontalBannerAdUnit(): React.JSX.Element {
   }, []);
 
   return (
-    <ins
-      ref={insRef}
-      className="adsbygoogle w-full my-2 min-[420px]:my-3"
-      style={{ display: "block", textAlign: "center" }}
-      data-ad-client="ca-pub-2533146760921020"
-      data-ad-slot="7014545383"
-      data-ad-format="horizontal"
-      data-full-width-responsive="false"
-    />
+    <div className="hk-horizontal-banner-wrap">
+      <ins
+        ref={insRef}
+        className="adsbygoogle hk-horizontal-banner"
+        style={{ display: "inline-block" }}
+        data-ad-client="ca-pub-2533146760921020"
+        data-ad-slot="7014545383"
+      />
+    </div>
   );
 }
