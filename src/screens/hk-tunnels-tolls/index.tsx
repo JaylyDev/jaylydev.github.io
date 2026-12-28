@@ -4,8 +4,14 @@ import React, { JSX, useCallback, useEffect, useMemo, useRef, useState, useTrans
 import { Button, ButtonGroup, HeroUIProvider } from "@heroui/react";
 import { ThemeProvider } from "next-themes";
 import { StatsCollection, SiteFooter, SiteHeader } from "@/components/SiteFormat";
-import { InArticleAdUnit } from "@/components/AdUnit";
-import { createTranslateFunction, getHreflang, LocaleProps, TranslateFunction } from "@/locale/i18n";
+import { HorizontalBannerAdUnit, InArticleAdUnit } from "@/components/AdUnit";
+import {
+  createTranslateFunction,
+  getHreflang,
+  LocaleProps,
+  RouteLanguageInfo,
+  TranslateFunction,
+} from "@/locale/i18n";
 import registryInfo from "./data/registry.json";
 import tollData from "./data/tolls.json";
 import {
@@ -14,12 +20,10 @@ import {
   FixedTunnelsTable,
   FreeTunnelsTable,
   HreflangLinks,
-  NextTollCountdown,
-  TRAFFIC_COLORS,
-  TRAFFIC_LABEL_IDS,
   TunnelTable,
   VehicleSelector,
 } from "./components";
+import { CompactTollCountdown, MobileVehicleNav, TrafficEtaBadge } from "./ui";
 import {
   buildPublicHolidaySet,
   Coordinates,
@@ -43,11 +47,13 @@ import {
 import { useVignetteHiding } from "./useVignetteHiding";
 import {
   getHubPagePath,
+  getLocalizedText,
+  getOgImageUrl,
   getTunnelPagePath,
   GITHUB_REPO_URL,
   HKTunnelIdentifier,
   HUB_FAQ_ITEMS,
-  getOgImageUrl,
+  isChineseLocale,
   SITE_URL,
   TUNNEL_SLUG_BY_REGISTRY_KEY,
   VehicleTypeIdentifier,
@@ -63,10 +69,27 @@ interface GroupedTunnel {
   distanceKm: number | null;
 }
 
+interface HarbourShortLabel {
+  code: string;
+  subtitle: string;
+}
+
 const TUNNEL_GROUPS: TunnelGroup[] = [
   { labelId: "group.harbour", category: "harbour" },
   { labelId: "group.other", category: "other" },
 ];
+
+const EN_HARBOUR_SHORT_LABELS: Partial<Record<HKTunnelIdentifier, HarbourShortLabel>> = {
+  whc: { code: "WHC", subtitle: "Western Harbour Crossing" },
+  cht: { code: "CHT", subtitle: "Cross-Harbour Tunnel" },
+  ehc: { code: "EHC", subtitle: "Eastern Harbour Crossing" },
+};
+
+const ZH_HANS_HARBOUR_SHORT_LABELS: Partial<Record<HKTunnelIdentifier, HarbourShortLabel>> = {
+  whc: { code: "西隧", subtitle: "西区海底隧道" },
+  cht: { code: "红隧", subtitle: "红磡海底隧道" },
+  ehc: { code: "东隧", subtitle: "东区海底隧道" },
+};
 
 const COORDS_STORAGE_KEY = "hk-tunnel-coords";
 
@@ -74,9 +97,13 @@ function readStoredCoords(): Coordinates | null {
   if (typeof window === "undefined") return null;
   const raw = window.localStorage.getItem(COORDS_STORAGE_KEY);
   if (!raw) return null;
-  const parsed = JSON.parse(raw) as Partial<Coordinates>;
-  if (typeof parsed.lat === "number" && typeof parsed.lng === "number") {
-    return { lat: parsed.lat, lng: parsed.lng };
+  try {
+    const parsed = JSON.parse(raw) as Partial<Coordinates>;
+    if (typeof parsed.lat === "number" && typeof parsed.lng === "number") {
+      return { lat: parsed.lat, lng: parsed.lng };
+    }
+  } catch {
+    return null;
   }
   return null;
 }
@@ -94,6 +121,7 @@ interface TrafficRowsProps {
   currentDate: Date | null;
   sortMode: SortMode;
   userCoords: Coordinates | null;
+  lang: string;
   t: TranslateFunction;
 }
 
@@ -104,6 +132,7 @@ const TrafficRows = React.memo(function TrafficRows({
   currentDate,
   sortMode,
   userCoords,
+  lang,
   t,
 }: TrafficRowsProps): JSX.Element | null {
   const tunnel = getTunnelInfo(tunnelKey);
@@ -127,27 +156,27 @@ const TrafficRows = React.memo(function TrafficRows({
     reading: readingForRoute(tunnel, route, journeyReadings, irnSpeeds, currentDate),
   }));
 
+  const isZh = isChineseLocale(lang);
+
   return (
-    <div className="flex flex-col gap-1.5 py-1">
+    <div className="flex flex-col gap-1.5 min-[420px]:gap-2 py-1 min-[420px]:py-1.5">
       {rows.map(({ route, reading }) => {
         const status = reading ? reading.status : TrafficStatus.Unknown;
-        const colors = TRAFFIC_COLORS[status];
-        const pulse = reading ? "" : "animate-pulse";
-        const statusLabel = reading ? t(TRAFFIC_LABEL_IDS[status]) : "-";
-        const minutesLabel = reading && reading.minutes !== null ? String(reading.minutes) : "--";
         return (
-          <div key={route.direction} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xl md:text-base text-gray-600 dark:text-gray-300">
+          <div key={route.direction} className="flex items-center justify-between gap-2">
+            <span
+              className={`${
+                isZh ? "text-[1.35rem] min-[420px]:text-[1.5rem]" : "text-[1.125rem] min-[420px]:text-[1.25rem]"
+              } sm:text-xl font-bold leading-tight text-neutral-900 dark:text-neutral-100`}
+            >
               {t(`direction.${route.direction}`)}
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <AlertBadge background={colors.background} text={colors.text} className={pulse}>
-                {statusLabel}
-              </AlertBadge>
-              <AlertBadge background={colors.background} text={colors.text} className={pulse}>
-                {t("traffic.minutes", minutesLabel)}
-              </AlertBadge>
-            </div>
+            <TrafficEtaBadge
+              status={status}
+              minutes={reading ? reading.minutes : null}
+              lang={lang}
+              isLoading={!reading}
+            />
           </div>
         );
       })}
@@ -177,29 +206,47 @@ const HKTollCard = React.memo(function HKTollCard(props: TollCardProps): JSX.Ele
   const tunnel = getTunnelInfo(tunnelKey);
   const slug = TUNNEL_SLUG_BY_REGISTRY_KEY[tunnelKey];
   const detailPath = getTunnelPagePath(slug, lang);
+  const isZh = isChineseLocale(lang);
+  const shortLabel =
+    lang === "zh-hans"
+      ? ZH_HANS_HARBOUR_SHORT_LABELS[tunnelKey]
+      : !isZh
+        ? EN_HARBOUR_SHORT_LABELS[tunnelKey]
+        : undefined;
+  const displayName = shortLabel ? shortLabel.code : resolveLocalizedString(tunnel.name, t);
+  const isHarbour = tunnel.category === "harbour";
 
   return (
-    <div id={slug} className="border-b border-black/20 dark:border-white/20 pb-2 last:border-b-0">
-      <Link
-        href={detailPath}
-        className="group flex gap-3 rounded-md -mx-1 px-1 py-1 text-inherit no-underline hover:no-underline transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-      >
+    <div
+      id={slug}
+      className="border-b border-black/10 dark:border-white/15 pb-3 min-[420px]:pb-4 last:border-b-0 last:pb-0.5"
+    >
+      <div className="group relative flex gap-3 min-[420px]:gap-3.5 rounded-md pl-0 pr-1.5 min-[420px]:pr-2 py-1.5 min-[420px]:py-2 transition-colors hover:bg-black/5 dark:hover:bg-white/5">
         <span
           className="w-1.5 self-stretch rounded-full shrink-0"
           style={{ backgroundColor: tunnel.color }}
           aria-hidden="true"
         />
         <div className="flex-1 min-w-0">
-          <div className="flex flex-row justify-between items-start gap-2">
-            <div className="text-left min-w-0">
-              <span className="block text-2xl sm:text-3xl md:text-2xl font-medium group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                {resolveLocalizedString(tunnel.name, t)}
-              </span>
-              <span className="text-sm text-blue-600 dark:text-blue-400 group-hover:underline">
-                {lang === "zh" ? "路況及收費表 →" : "Details & CCTV →"}
-              </span>
+          <div className="flex items-center justify-between gap-3 mb-1.5 min-[420px]:mb-2">
+            <div className="min-w-0">
+              <Link
+                href={detailPath}
+                className={`block font-bold leading-tight tracking-normal text-neutral-950 dark:text-white no-underline hover:no-underline group-hover:text-blue-700 dark:group-hover:text-blue-400 after:content-[''] after:absolute after:inset-0 ${
+                  isHarbour || isZh
+                    ? "text-[2rem] min-[420px]:text-[2.35rem] sm:text-4xl"
+                    : "text-[1.65rem] min-[420px]:text-[1.9rem] sm:text-3xl"
+                }`}
+              >
+                {displayName}
+              </Link>
+              {shortLabel && (
+                <span className="block text-xs min-[420px]:text-sm font-semibold text-neutral-500 dark:text-neutral-400 leading-tight mt-0.5">
+                  {shortLabel.subtitle}
+                </span>
+              )}
             </div>
-            <p className="text-right text-5xl py-1 md:py-2 font-bold text-green-600 dark:text-green-400 shrink-0">
+            <p className="text-right text-[3.25rem] min-[420px]:text-[3.75rem] sm:text-6xl font-extrabold tabular-nums leading-none tracking-tight text-green-700 dark:text-green-400 shrink-0">
               {tollResult.message}
             </p>
           </div>
@@ -210,22 +257,29 @@ const HKTollCard = React.memo(function HKTollCard(props: TollCardProps): JSX.Ele
             currentDate={currentDate}
             sortMode={sortMode}
             userCoords={userCoords}
+            lang={lang}
             t={t}
           />
           {tollResult.isTransitionTime && (
-            <div className="text-right py-1">
-              <AlertBadge background="bg-amber-100 dark:bg-amber-900" text="text-amber-800 dark:text-amber-200">
-                {t("transitionPeriod")}
+            <div className="text-left py-1">
+              <AlertBadge
+                background="bg-red-100 dark:bg-red-950/80 border border-red-300 dark:border-red-500/40"
+                text="text-red-700 dark:text-red-400"
+              >
+                {t("period.transition")}
               </AlertBadge>
             </div>
           )}
-          {nextChange && (
-            <div className="text-right pt-0.5">
-              <NextTollCountdown nextChange={nextChange} lang={lang} />
+          <div className="flex items-center justify-between gap-2 pt-1.5 min-[420px]:pt-2.5">
+            <div className="min-w-0">
+              <CompactTollCountdown nextChange={nextChange} />
             </div>
-          )}
+            <span className="text-lg min-[420px]:text-[1.2rem] font-bold text-blue-700 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">
+              {lang === "zh-hans" ? "实时路况 →" : isZh ? "即時路況 →" : "Live Traffic →"}
+            </span>
+          </div>
         </div>
-      </Link>
+      </div>
     </div>
   );
 });
@@ -284,6 +338,7 @@ function IosShareButton({ t }: IosShareButtonProps): JSX.Element {
 interface HKTunnelsTollsAppProps {
   t: TranslateFunction;
   lang: string;
+  localizedRoutes?: RouteLanguageInfo[];
   isAppleDevice?: boolean;
   isPWA?: boolean;
   aboutHtml: string;
@@ -293,6 +348,7 @@ interface HKTunnelsTollsAppProps {
 function HKTunnelsTollsApp({
   t,
   lang,
+  localizedRoutes,
   isAppleDevice = false,
   isPWA = false,
   aboutHtml,
@@ -304,7 +360,6 @@ function HKTunnelsTollsApp({
   const [activeSortButton, setActiveSortButton] = useState<SortMode>(SortMode.Default);
   const [, startTransition] = useTransition();
   useVignetteHiding();
-
 
   const [isClient, setIsClient] = useState<boolean>(false);
   const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
@@ -448,114 +503,139 @@ function HKTunnelsTollsApp({
     [],
   );
 
-  const vehicleName = resolveLocalizedString(registryInfo.vehicleTypes[selectedVehicle].name, t);
-  const vehicleDescription = registryInfo.vehicleTypes[selectedVehicle].description;
+  const isZh = isChineseLocale(lang);
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-4">
-      {/* Header */}
-      <h1 className="text-center my-3 md:m-4 text-3xl md:text-4xl font-bold md:p-2">{t("pageHeading")}</h1>
-      {currentTime !== null && isAppleDevice && !isPWA && <IosShareButton t={t} />}
-
-      {/* Selection Controls */}
-      <VehicleSelector t={t} selectedVehicle={selectedVehicle} onSelectVehicle={handleSelectVehicle} />
-
-      {/* Current Toll Display (Harbour Tunnels -> In-Article Ad -> Other Tunnels) */}
-      {groupedTunnels.map((group, groupIndex) => {
-        const tunnels = group.tunnels;
-        if (tunnels.length === 0) return null;
-        return (
-          <div key={group.category}>
-            {/* Stable id so the card can be listed as an Auto ads "excluded area" in AdSense */}
-            <div className="card-base-min mb-4" id={`tunnels-${group.category}`}>
-              {groupIndex === 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <h2 className="text-lg md:text-lg font-semibold">
-                    {t("currentToll")} - {vehicleName}{" "}
-                    {vehicleDescription ? `(${resolveLocalizedString(vehicleDescription, t)})` : ""}
-                  </h2>
-                  <ButtonGroup>
-                    <Button
-                      color={activeSortButton === SortMode.Default ? "primary" : "default"}
-                      onPress={handleDefaultSort}
-                      className="text-base md:text-base"
-                    >
-                      {t("sortDefault")}
-                    </Button>
-                    <Button
-                      color={activeSortButton === SortMode.Nearest || isLoadingLocation ? "primary" : "default"}
-                      className={`text-base md:text-base ${userCoords || isLoadingLocation ? "" : "hk-tunnel-glow"}`}
-                      onPress={requestNearestSort}
-                      isLoading={isLoadingLocation}
-                    >
-                      {t("sortNearest")}
-                    </Button>
-                  </ButtonGroup>
-                </div>
-              )}
-              <div className="border-b border-black/20 dark:border-white/20 pb-1 mb-2">
-                <span className="text-xl md:text-lg font-bold">{t(group.labelId)}</span>
-              </div>
-              <div className="space-y-2">
-                {tunnels.map(({ key }) => (
-                  <HKTollCard
-                    key={key}
-                    tunnelKey={key}
-                    nextChange={
-                      isClient ? getNextTollChange(selectedVehicle, key, currentTime, isPublicHoliday, holidays) : null
-                    }
-                    vehicle={selectedVehicle}
-                    currentDate={currentTime}
-                    isPublicHoliday={isPublicHoliday}
-                    isClient={isClient}
-                    journeyReadings={journeyReadings}
-                    irnSpeeds={irnSpeeds}
-                    sortMode={sortMode}
-                    userCoords={userCoords}
-                    lang={lang}
-                    t={t}
-                  />
-                ))}
-              </div>
-            </div>
-            {groupIndex === 0 && <InArticleAdUnit />}
+    <>
+      <div
+        id="hk-tunnels-scroll-container"
+        className="fixed inset-0 z-10 sm:static sm:z-auto min-h-0 sm:min-h-screen overflow-y-auto overscroll-y-contain sm:overflow-visible [-webkit-overflow-scrolling:touch] bg-[var(--background)] pb-[calc(8.5rem+env(safe-area-inset-bottom)+var(--hk-anchor-offset,0px))] sm:pb-0"
+      >
+        <SiteHeader t={t} icon="/hk-tunnels-tolls/icon.png" lang={lang} localizedRoutes={localizedRoutes} />
+        <div className="max-w-4xl mx-auto px-3 min-[420px]:px-4 pb-4">
+          {/* Compact Header + Sort Controls */}
+          <div className="flex items-center justify-between gap-2 my-2 min-[420px]:my-3">
+            <h1 className="text-xl min-[420px]:text-2xl sm:text-3xl font-bold leading-tight truncate">
+              <span className="sm:hidden">{t("appTitle")}</span>
+              <span className="hidden sm:inline">{t("pageHeading")}</span>
+            </h1>
+            <ButtonGroup size="sm" className="shrink-0">
+              <Button
+                color={activeSortButton === SortMode.Default ? "primary" : "default"}
+                onPress={handleDefaultSort}
+                className="text-sm min-[420px]:text-base font-bold"
+              >
+                {t("sortDefault")}
+              </Button>
+              <Button
+                color={activeSortButton === SortMode.Nearest || isLoadingLocation ? "primary" : "default"}
+                className={`text-sm min-[420px]:text-base font-bold ${userCoords || isLoadingLocation ? "" : "hk-tunnel-glow"}`}
+                onPress={requestNearestSort}
+                isLoading={isLoadingLocation}
+              >
+                {isZh ? "最近" : "Near"}
+              </Button>
+            </ButtonGroup>
           </div>
-        );
-      })}
 
-      {/* Individual Tunnel Tables */}
-      {timeVaryingTunnelKeys.map((key) => (
-        <TunnelTable key={key} tunnelKey={key} selectedVehicle={tableVehicle} lang={lang} t={t} />
-      ))}
-      <FixedTunnelsTable t={t} lang={lang} />
-      <FreeTunnelsTable lang={lang} />
-      <FaqSection lang={lang} />
+          {currentTime !== null && isAppleDevice && !isPWA && <IosShareButton t={t} />}
 
-      {/* About, Notes and Links */}
-      <div>
-        {isAppleDevice && !isPWA && <IosHomeScreenGuide iosGuideHtml={iosGuideHtml} />}
-        <HKTunnelsTollsAbout aboutHtml={aboutHtml} />
+          {/* Horizontal Responsive Banner below Title */}
+          <HorizontalBannerAdUnit />
+
+          {/* Desktop Vehicle Selector */}
+          <div className="hidden sm:block">
+            <VehicleSelector t={t} selectedVehicle={selectedVehicle} onSelectVehicle={handleSelectVehicle} />
+          </div>
+
+          {/* Current Toll Display (Harbour Tunnels -> In-Article Ad -> Other Tunnels) */}
+          <div className="space-y-4">
+            {groupedTunnels.map((group, groupIndex) => {
+              const tunnels = group.tunnels;
+              if (tunnels.length === 0) return null;
+              return (
+                <div key={group.category}>
+                  {/* Stable id so the card can be listed as an Auto ads "excluded area" in AdSense */}
+                  <div className="card-base-min min-[420px]:!p-3.5 sm:!p-4" id={`tunnels-${group.category}`}>
+                    <div className="border-b border-black/15 dark:border-white/20 pb-1.5 mb-2 min-[420px]:mb-3">
+                      <span className="text-xl min-[420px]:text-[1.35rem] md:text-lg font-bold">
+                        {t(group.labelId)}
+                      </span>
+                    </div>
+                    <div className="space-y-2 min-[420px]:space-y-3">
+                      {tunnels.map(({ key }) => (
+                        <HKTollCard
+                          key={key}
+                          tunnelKey={key}
+                          nextChange={
+                            isClient ? getNextTollChange(selectedVehicle, key, currentTime, isPublicHoliday, holidays) : null
+                          }
+                          vehicle={selectedVehicle}
+                          currentDate={currentTime}
+                          isPublicHoliday={isPublicHoliday}
+                          isClient={isClient}
+                          journeyReadings={journeyReadings}
+                          irnSpeeds={irnSpeeds}
+                          sortMode={sortMode}
+                          userCoords={userCoords}
+                          lang={lang}
+                          t={t}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  {groupIndex === 0 && <InArticleAdUnit />}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Individual Tunnel Tables */}
+          <div className="mt-4">
+            {timeVaryingTunnelKeys.map((key) => (
+              <TunnelTable key={key} tunnelKey={key} selectedVehicle={tableVehicle} lang={lang} t={t} />
+            ))}
+            <FixedTunnelsTable t={t} lang={lang} />
+            <FreeTunnelsTable lang={lang} />
+            <FaqSection lang={lang} />
+
+            {/* About, Notes and Links */}
+            <div>
+              {isAppleDevice && !isPWA && <IosHomeScreenGuide iosGuideHtml={iosGuideHtml} />}
+              <HKTunnelsTollsAbout aboutHtml={aboutHtml} />
+            </div>
+          </div>
+
+          {/* Footer */}
+          <p className="text-center text-sm min-[420px]:text-base text-gray-500 p-4">
+            {t("lastUpdated")}
+            <span suppressHydrationWarning>
+              {currentTime
+                ? currentTime.toLocaleString(lang === "zh-hans" ? "zh-CN" : isZh ? "zh-HK" : "en-US", {
+                    timeZone: "Asia/Hong_Kong",
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false,
+                  })
+                : t("loading")}
+            </span>
+          </p>
+        </div>
+        <SiteFooter t={t} lang={lang} localizedRoutes={localizedRoutes} />
       </div>
 
-      {/* Footer */}
-      <p className="text-center text-sm text-gray-500 p-4">
-        {t("lastUpdated")}
-        <span suppressHydrationWarning>
-          {currentTime
-            ? currentTime.toLocaleString("zh-HK", {
-                timeZone: "Asia/Hong_Kong",
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-                hour12: false,
-              })
-            : t("loading")}
-        </span>
-      </p>
-    </div>
+      {/* Floating Mobile Bottom Vehicle Bar */}
+      <MobileVehicleNav
+        selectedVehicle={selectedVehicle}
+        onSelectVehicle={handleSelectVehicle}
+        lang={lang}
+        ariaLabel={t("vehicleTypeSelection")}
+      />
+    </>
   );
 }
 
@@ -580,31 +660,24 @@ export default function Page({
   iosGuideHtml,
 }: HKTunnelsTollsScreenProps): JSX.Element {
   const t = createTranslateFunction(texts);
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   const hreflang = getHreflang(lang, localizedRoutes, true);
   const enPath = getHubPagePath("en");
   const zhPath = getHubPagePath("zh");
-  const canonicalUrl = `${SITE_URL}${isZh ? zhPath : enPath}`;
+  const zhHansPath = getHubPagePath("zh-hans");
+  const canonicalUrl = `${SITE_URL}${getHubPagePath(lang)}`;
 
   const sameAsLinks = [GITHUB_REPO_URL];
 
-  const webAppSchema = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: t("pageHeading"),
-    description: t("pageDescription"),
-    url: canonicalUrl,
-    inLanguage: isZh ? "zh-HK" : "en",
-    image: getOgImageUrl(lang),
-    isAccessibleForFree: true,
-    applicationCategory: "TravelApplication",
-    operatingSystem: "All",
-    author: {
-      "@type": "Person",
-      name: "Jayly",
-      url: SITE_URL,
-    },
-    featureList: isZh
+  const featureList = isZhHans
+    ? [
+        "三条过海隧道（西区海底隧道、红磡海底隧道、东区海底隧道）不同时段不同收费实时计算",
+        "大榄隧道分时段收费及下次调价倒计时提示",
+        "运输署实时过海行车时间及车龙状态",
+        "全港 10 条收费隧道及 8 条免费政府隧道完整收费时间表",
+      ]
+    : isZh
       ? [
           "三隧分流（西區海底隧道、紅磡海底隧道、東區海底隧道）不同時段不同收費即時計算",
           "大欖隧道分時段收費及下次轉價倒數提示",
@@ -616,7 +689,25 @@ export default function Page({
           "Next toll rate change countdown indicator",
           "Real-time Transport Department XML journey times and traffic status",
           "Complete schedules for all 10 tolled tunnels and 8 free government tunnels",
-        ],
+        ];
+
+  const webAppSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: t("pageHeading"),
+    description: t("pageDescription"),
+    url: canonicalUrl,
+    inLanguage: isZhHans ? "zh-CN" : isZh ? "zh-HK" : "en",
+    image: getOgImageUrl(lang),
+    isAccessibleForFree: true,
+    applicationCategory: "TravelApplication",
+    operatingSystem: "All",
+    author: {
+      "@type": "Person",
+      name: "Jayly",
+      url: SITE_URL,
+    },
+    featureList,
     sameAs: sameAsLinks,
     offers: {
       "@type": "Offer",
@@ -633,7 +724,7 @@ export default function Page({
         "@type": "ListItem",
         position: 1,
         name: t("header.home"),
-        item: `${SITE_URL}${isZh ? "/zh/" : "/"}`,
+        item: `${SITE_URL}${isZhHans ? "/zh-hans/" : isZh ? "/zh/" : "/"}`,
       },
       {
         "@type": "ListItem",
@@ -649,10 +740,10 @@ export default function Page({
     "@type": "FAQPage",
     mainEntity: HUB_FAQ_ITEMS.map((item) => ({
       "@type": "Question",
-      name: isZh ? item.question.zh : item.question.en,
+      name: getLocalizedText(item.question, lang),
       acceptedAnswer: {
         "@type": "Answer",
-        text: isZh ? item.answer.zh : item.answer.en,
+        text: getLocalizedText(item.answer, lang),
       },
     })),
   };
@@ -676,7 +767,7 @@ export default function Page({
         <title>{t("pageTitle")}</title>
         <meta name="description" content={t("pageDescription")} />
         <link rel="canonical" href={canonicalUrl} />
-        <HreflangLinks enPath={enPath} zhPath={zhPath} />
+        <HreflangLinks enPath={enPath} zhPath={zhPath} zhHansPath={zhHansPath} />
         <meta property="og:title" content={t("pageTitle")} />
         <meta property="og:description" content={t("pageDescription")} />
         <meta property="og:type" content="website" />
@@ -694,6 +785,18 @@ export default function Page({
         <meta name="apple-mobile-web-app-title" content={t("appTitle")} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <style key="hk-tunnels-mobile-shell">{`
+          @media (max-width: 639px) {
+            html,
+            body {
+              height: 100%;
+              height: 100dvh;
+              min-height: 0 !important;
+              overflow: hidden;
+              overscroll-behavior: none;
+            }
+          }
+        `}</style>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema).replace(/</g, "\\u003c") }}
@@ -707,13 +810,13 @@ export default function Page({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c") }}
         />
       </Head>
-      <StatsCollection />
-      <SiteHeader t={t} icon="/hk-tunnels-tolls/icon.png" lang={lang} localizedRoutes={localizedRoutes} />
+      <StatsCollection collapseBottomAnchor />
       <HeroUIProvider>
         <ThemeProvider>
           <HKTunnelsTollsApp
             t={t}
             lang={lang}
+            localizedRoutes={localizedRoutes}
             isAppleDevice={isAppleDevice}
             isPWA={isPWA}
             aboutHtml={aboutHtml}
@@ -721,7 +824,6 @@ export default function Page({
           />
         </ThemeProvider>
       </HeroUIProvider>
-      <SiteFooter t={t} lang={lang} localizedRoutes={localizedRoutes} />
     </>
   );
 }

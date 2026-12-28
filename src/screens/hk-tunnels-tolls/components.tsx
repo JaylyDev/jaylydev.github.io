@@ -19,9 +19,7 @@ import {
 import {
   isValidTunnel,
   isValidVehicle,
-  NextTollChangeInfo,
   resolveLocalizedString,
-  TollChangeDirection,
   TollPeriod,
   TrafficStatus,
   VehicleType,
@@ -31,22 +29,6 @@ export interface BadgeColors {
   background: string;
   text: string;
 }
-
-export const TRAFFIC_COLORS: Record<TrafficStatus, BadgeColors> = {
-  [TrafficStatus.Unknown]: { background: "bg-gray-100 dark:bg-gray-800", text: "text-gray-800 dark:text-gray-200" },
-  [TrafficStatus.Smooth]: { background: "bg-green-100 dark:bg-green-900", text: "text-green-800 dark:text-green-200" },
-  [TrafficStatus.Slow]: { background: "bg-amber-100 dark:bg-amber-900", text: "text-amber-800 dark:text-amber-200" },
-  [TrafficStatus.Congested]: { background: "bg-red-100 dark:bg-red-900", text: "text-red-800 dark:text-red-200" },
-  [TrafficStatus.Closed]: { background: "bg-red-100 dark:bg-red-900", text: "text-red-800 dark:text-red-200" },
-};
-
-export const TRAFFIC_LABEL_IDS: Record<TrafficStatus, string> = {
-  [TrafficStatus.Unknown]: "traffic.unavailable",
-  [TrafficStatus.Smooth]: "traffic.smooth",
-  [TrafficStatus.Slow]: "traffic.slow",
-  [TrafficStatus.Congested]: "traffic.congested",
-  [TrafficStatus.Closed]: "traffic.closed",
-};
 
 export interface AlertBadgeProps {
   background: string;
@@ -68,15 +50,19 @@ export function AlertBadge({ background, text, className = "", children }: Alert
 export interface HreflangLinksProps {
   enPath: string;
   zhPath: string;
+  zhHansPath: string;
 }
 
-export function HreflangLinks({ enPath, zhPath }: HreflangLinksProps): JSX.Element {
+export function HreflangLinks({ enPath, zhPath, zhHansPath }: HreflangLinksProps): JSX.Element {
   const enHref = `${SITE_URL}${enPath}`;
   const zhHref = `${SITE_URL}${zhPath}`;
+  const zhHansHref = `${SITE_URL}${zhHansPath}`;
   return (
     <>
       <link rel="alternate" hrefLang="zh-HK" href={zhHref} />
       <link rel="alternate" hrefLang="zh-Hant" href={zhHref} />
+      <link rel="alternate" hrefLang="zh-CN" href={zhHansHref} />
+      <link rel="alternate" hrefLang="zh-Hans" href={zhHansHref} />
       <link rel="alternate" hrefLang="en" href={enHref} />
       <link rel="alternate" hrefLang="x-default" href={zhHref} />
     </>
@@ -119,47 +105,6 @@ export const VehicleSelector = React.memo(function VehicleSelector({
     </div>
   );
 });
-
-export interface NextTollCountdownProps {
-  nextChange: NextTollChangeInfo | null;
-  lang: string;
-}
-
-export function NextTollCountdown({ nextChange, lang }: NextTollCountdownProps): JSX.Element | null {
-  if (!nextChange) return null;
-  const isZh = isChineseLocale(lang);
-  const isZhHans = lang === "zh-hans";
-  const isIncrease = nextChange.direction === TollChangeDirection.Increase;
-  const arrow = isIncrease ? "↑" : "↓";
-  const colorClasses = isIncrease
-    ? "bg-amber-100 dark:bg-amber-900/70 text-amber-900 dark:text-amber-100"
-    : "bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-100";
-
-  const hours = Math.floor(nextChange.minutesUntil / 60);
-  const mins = nextChange.minutesUntil % 60;
-  const hourUnit = isZhHans ? "小时" : "小時";
-  const durationLabel = isZh
-    ? hours > 0
-      ? mins > 0
-        ? `${hours}${hourUnit}${mins}分`
-        : `${hours}${hourUnit}`
-      : `${mins}分`
-    : hours > 0
-      ? mins > 0
-        ? `${hours}h ${mins}m`
-        : `${hours}h`
-      : `${mins} min`;
-
-  const text = isZh
-    ? `${nextChange.targetTime} (${durationLabel}${isZhHans ? "后" : "後"}) ${arrow} ${nextChange.nextTollDisplay}`
-    : `${nextChange.targetTime} (in ${durationLabel}) ${arrow} ${nextChange.nextTollDisplay}`;
-
-  return (
-    <span className={`inline-block rounded-md px-3 text-xl md:text-lg font-medium ${colorClasses}`}>
-      {text}
-    </span>
-  );
-}
 
 export interface TunnelTableProps {
   tunnelKey: HKTunnelIdentifier;
@@ -545,12 +490,16 @@ export const TunnelCctvGrid = React.memo(function TunnelCctvGrid({
   if (cameras.length === 0) return null;
 
   return (
-    <section className="card-base-min mb-4">
+    <section className="card-base-min min-[420px]:!p-3.5 sm:!p-4 mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-1 mb-3">
         <h2 className="text-xl md:text-lg font-semibold">
-          {isZhHans ? "实时交通快拍" : isZh ? "即時交通快拍" : "Live traffic cameras"}
+          {isZhHans
+            ? `实时交通快拍（${cameras.length}）`
+            : isZh
+              ? `即時交通快拍（${cameras.length}）`
+              : `Live traffic cameras (${cameras.length})`}
         </h2>
-        <span className="text-xs text-gray-500 dark:text-gray-400">
+        <span className="text-xs min-[420px]:text-sm sm:text-sm text-gray-500 dark:text-gray-400">
           {isZhHans
             ? "运输署每 2 分钟更新"
             : isZh
@@ -592,9 +541,11 @@ export const TunnelCctvGrid = React.memo(function TunnelCctvGrid({
                   />
                 )}
               </div>
-              <figcaption className="px-3 py-1.5 text-xs sm:text-sm text-gray-700 dark:text-gray-300 flex items-center justify-between gap-2">
+              <figcaption className="px-3 py-1.5 text-xs min-[420px]:text-sm sm:text-sm text-gray-700 dark:text-gray-300 flex items-center justify-between gap-2">
                 <span>{label}</span>
-                <span className="text-xs text-gray-400 shrink-0">{cam.id}</span>
+                <span className="text-xs min-[420px]:text-sm sm:text-xs text-gray-600 dark:text-gray-400 shrink-0">
+                  {cam.id}
+                </span>
               </figcaption>
             </figure>
           );

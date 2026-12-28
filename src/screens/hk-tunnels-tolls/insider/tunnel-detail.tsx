@@ -137,7 +137,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
   }, [config.registryKey, config.extraRoutes, config.lengthKm, journeyReadings, irnSpeeds, currentTime]);
 
   const insiderHubPath = getInsiderHubPath(lang);
-  const officialPath = getTunnelPagePath(config.slug, isZh ? "zh" : "en");
+  const officialPath = getTunnelPagePath(config.slug, lang);
   const officialName = getLocalizedText(config.officialName, lang);
   const siblingTunnels = config.siblingSlugs
     .map((slug) => TUNNEL_DETAIL_BY_SLUG[slug])
@@ -402,7 +402,7 @@ export default function InsiderTunnelDetailScreen({
   const isZh = isChineseLocale(lang);
   const isZhHans = lang === "zh-hans";
   const hreflang = getHreflang(lang, localizedRoutes, true);
-  const canonicalUrl = `${SITE_URL}${getTunnelPagePath(tunnelSlug, isZh ? "zh" : "en")}`;
+  const canonicalUrl = `${SITE_URL}${getTunnelPagePath(tunnelSlug, lang)}`;
   const pageTitle = isZhHans
     ? `${config.seoTitle.zhHans}（测试版）`
     : isZh

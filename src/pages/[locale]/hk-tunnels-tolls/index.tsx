@@ -48,9 +48,11 @@ export const getStaticProps: GetStaticProps<PageProps> = async ({ params }) => {
   // set hreflang to be more region specific.
   if (locale === "zh") {
     props.hreflang = "zh-HK";
+  } else if (locale === "zh-hans") {
+    props.hreflang = "zh-CN";
   }
 
-  const docFileName = locale === "zh" || props.hreflang === "zh-HK" ? "zh-HK.md" : "en.md";
+  const docFileName = locale === "zh-hans" ? "zh-CN.md" : locale === "zh" ? "zh-HK.md" : "en.md";
   const aboutPath = path.join(process.cwd(), "src/screens/hk-tunnels-tolls/docs/about", docFileName);
   const aboutContent = await fs.readFile(aboutPath, "utf8");
   const aboutHtml = await parseMarkdown(aboutContent);

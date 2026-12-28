@@ -1,0 +1,22 @@
+{
+  "name": "香港隧道收费",
+  "short_name": "香港隧道收费",
+  "description": "查询香港各条隧道实时收费与分时段收费表",
+  "start_url": "/zh-hans/hk-tunnels-tolls/",
+  "scope": "/zh-hans/hk-tunnels-tolls/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    }
+  ]
+}

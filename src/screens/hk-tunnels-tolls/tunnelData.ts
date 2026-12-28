@@ -722,9 +722,9 @@ export const HUB_FAQ_ITEMS: FaqItem[] = [
 ];
 
 export function getTunnelPagePath(slug: string, lang: string): string {
-  return lang === "zh" ? `/zh/hk-tunnels-tolls/${slug}/` : `/hk-tunnels-tolls/${slug}/`;
+  return isChineseLocale(lang) ? `/${lang}/hk-tunnels-tolls/${slug}/` : `/hk-tunnels-tolls/${slug}/`;
 }
 
 export function getHubPagePath(lang: string): string {
-  return lang === "zh" ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/";
+  return isChineseLocale(lang) ? `/${lang}/hk-tunnels-tolls/` : "/hk-tunnels-tolls/";
 }

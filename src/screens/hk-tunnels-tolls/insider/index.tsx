@@ -15,7 +15,7 @@ import {
 } from "@/locale/i18n";
 import { FixedTunnelsTable, FreeTunnelsTable, TunnelTable, VehicleSelector } from "../components";
 import { getNextTollChange, NextTollChangeInfo, TrafficStatus } from "../tollUtils";
-import { isChineseLocale, TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
+import { getHubPagePath, isChineseLocale, SITE_URL, TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
 import { useVignetteHiding } from "../useVignetteHiding";
 import {
   CompactTollCountdown,
@@ -1062,7 +1062,7 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
         <div className="mb-2 min-[420px]:mb-3 px-3 py-1.5 min-[420px]:py-2 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs min-[420px]:text-sm sm:text-sm">
           <span className="font-bold">{t("insiderBanner.tag")}</span>
           {" · "}
-          <a href={isZh ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/"} className="underline">
+          <a href={getHubPagePath(lang ?? "en")} className="underline">
             {t("insiderBanner.officialLink")}
           </a>
           {isDebug && <span className="ml-2 font-mono font-bold text-purple-700 dark:text-purple-300">[DEBUG=1]</span>}
@@ -1198,9 +1198,7 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
 
 export default function Page({ texts, lang, localizedRoutes }: LocaleProps): JSX.Element {
   const t = createTranslateFunction(texts);
-  const canonicalUrl = isChineseLocale(lang)
-    ? "https://jaylydev.github.io/zh/hk-tunnels-tolls/"
-    : "https://jaylydev.github.io/hk-tunnels-tolls/";
+  const canonicalUrl = `${SITE_URL}${getHubPagePath(lang ?? "en")}`;
   const hreflang = getHreflang(lang, localizedRoutes, true);
 
   return (

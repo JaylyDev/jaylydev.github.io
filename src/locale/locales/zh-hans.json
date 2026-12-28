@@ -79,7 +79,8 @@
     "traffic.unavailable": "暂时无法获取交通信息",
     "vehicleTypeSelection": "选择车辆类型",
     "lastUpdated": "最后更新：",
-    "tollRates": "$1 收费时段表"
+    "tollRates": "$1 收费时段表",
+    "pwa.url": "/hk-tunnels-tolls/manifest_zh-hans.json"
   },
   "global": {
     "header.home": "主页",
