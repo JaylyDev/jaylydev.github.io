@@ -1,7 +1,8 @@
 {
   "language_names": {
     "en": "English",
-    "zh": "中文"
+    "zh": "中文",
+    "zh-hans": "简体中文"
   },
   "mappings": {
     "en":    "en",
@@ -20,11 +21,16 @@
     "zh":    "zh",
     "zh-tw": "zh",
     "zh-hk": "zh",
-    "zh-cn": "zh"
+    "zh-cn": "zh-hans",
+    "zh-hans": "zh-hans",
+    "zh-hans-cn": "zh-hans",
+    "zh-sg": "zh-hans"
   },
   "texts": {
     "i18n.notice.zh": "您想觀看中文版的網站嗎？",
     "i18n.switchButton.zh": "是的",
+    "i18n.notice.zh-hans": "您想查看简体中文版网站吗？",
+    "i18n.switchButton.zh-hans": "是的",
     "i18n.notice.en": "Would you like to view the website in English?",
     "i18n.switchButton.en": "Yes"
   }

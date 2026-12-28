@@ -82,6 +82,7 @@
             "noindex": true,
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/insider/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/insider/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/insider/" }
             ]
         },
