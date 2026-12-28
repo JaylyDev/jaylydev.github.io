@@ -16,6 +16,7 @@ import {
 import { FixedTunnelsTable, FreeTunnelsTable, TunnelTable, VehicleSelector } from "../components";
 import { getNextTollChange, NextTollChangeInfo, TrafficStatus } from "../tollUtils";
 import { TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
+import { useVignetteHiding } from "../useVignetteHiding";
 import {
   CompactTollCountdown,
   ETA_BADGE_COLORS,
@@ -837,6 +838,8 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
   const [isLoadingLocation, setIsLoadingLocation] = useState<boolean>(false);
   const [journeyReadings, setJourneyReadings] = useState<Record<string, JourneyReading> | null>(null);
   const [irnSpeeds, setIrnSpeeds] = useState<Record<string, number> | null>(null);
+  useVignetteHiding();
+
 
   const watchIdRef = useRef<number | null>(null);
   const awaitingFirstFixRef = useRef<boolean>(false);

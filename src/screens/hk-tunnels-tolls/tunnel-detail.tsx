@@ -31,6 +31,7 @@ import {
   useHongKongClock,
   useLiveTrafficData,
 } from "./tollUtils";
+import { useVignetteHiding } from "./useVignetteHiding";
 import {
   getHubPagePath,
   getTunnelPagePath,
@@ -62,6 +63,8 @@ function TunnelDetailBody({ config, lang, t }: TunnelDetailBodyProps): JSX.Eleme
   const [tableVehicle, setTableVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [, startTransition] = useTransition();
   const [isClient, setIsClient] = useState<boolean>(false);
+  useVignetteHiding();
+
 
   const currentTime = useHongKongClock();
   const { journeyReadings, irnSpeeds } = useLiveTrafficData();

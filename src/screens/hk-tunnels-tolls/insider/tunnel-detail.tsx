@@ -27,6 +27,7 @@ import {
   useHongKongClock,
   useLiveTrafficData,
 } from "../tollUtils";
+import { useVignetteHiding } from "../useVignetteHiding";
 import {
   getOgImageUrl,
   getTunnelPagePath,
@@ -66,6 +67,8 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
   const [tableVehicle, setTableVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [, startTransition] = useTransition();
   const [isClient, setIsClient] = useState<boolean>(false);
+  useVignetteHiding();
+
 
   const currentTime = useHongKongClock();
   const { journeyReadings, irnSpeeds } = useLiveTrafficData();
