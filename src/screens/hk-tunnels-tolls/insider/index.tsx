@@ -2,6 +2,7 @@ import Head from "next/head";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { StatsCollection, SiteFooter, SiteHeader } from "@/components/SiteFormat";
+import { HorizontalBannerAdUnit } from "@/components/AdUnit";
 import { useState, useEffect, useMemo, useRef, useCallback, useTransition, JSX, ReactNode } from "react";
 import { Button, ButtonGroup, HeroUIProvider } from "@heroui/react";
 import { ThemeProvider } from "next-themes";
@@ -14,7 +15,8 @@ import {
 } from "@/locale/i18n";
 import { FixedTunnelsTable, FreeTunnelsTable, TunnelTable, VehicleSelector } from "../components";
 import { getNextTollChange, NextTollChangeInfo, TrafficStatus } from "../tollUtils";
-import { TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
+import { getHubPagePath, isChineseLocale, SITE_URL, TUNNEL_SLUG_BY_REGISTRY_KEY } from "../tunnelData";
+import { useVignetteHiding } from "../useVignetteHiding";
 import {
   CompactTollCountdown,
   ETA_BADGE_COLORS,
@@ -168,6 +170,12 @@ const EN_HARBOUR_SHORT_LABELS: Partial<Record<HKTunnelIdentifier, HarbourShortLa
   whc: { code: "WHC", subtitle: "Western Harbour Crossing" },
   cht: { code: "CHT", subtitle: "Cross-Harbour Tunnel" },
   ehc: { code: "EHC", subtitle: "Eastern Harbour Crossing" },
+};
+
+const ZH_HANS_HARBOUR_SHORT_LABELS: Partial<Record<HKTunnelIdentifier, HarbourShortLabel>> = {
+  whc: { code: "西隧", subtitle: "西区海底隧道" },
+  cht: { code: "红隧", subtitle: "红磡海底隧道" },
+  ehc: { code: "东隧", subtitle: "东区海底隧道" },
 };
 
 interface AlertBadgeProps {
@@ -617,7 +625,7 @@ function TrafficRows({
     [TrafficStatus.Closed]: "traffic.closed",
   };
 
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
 
   return (
     <div className="flex flex-col gap-1.5 min-[420px]:gap-2 py-1 min-[420px]:py-1.5">
@@ -747,9 +755,14 @@ function HKTollCard(props: TollCardProps): JSX.Element {
   const tunnel = getTunnelInfo(tunnelKey);
   const slug = TUNNEL_SLUG_BY_REGISTRY_KEY[tunnelKey];
   const detailPath = getInsiderTunnelPagePath(slug, lang ?? "en");
-  const isZh = lang === "zh";
-  const enShort = !isZh ? EN_HARBOUR_SHORT_LABELS[tunnelKey] : undefined;
-  const displayName = enShort ? enShort.code : resolveLocalizedString(tunnel.name, t);
+  const isZh = isChineseLocale(lang);
+  const shortLabel =
+    lang === "zh-hans"
+      ? ZH_HANS_HARBOUR_SHORT_LABELS[tunnelKey]
+      : !isZh
+        ? EN_HARBOUR_SHORT_LABELS[tunnelKey]
+        : undefined;
+  const displayName = shortLabel ? shortLabel.code : resolveLocalizedString(tunnel.name, t);
   const isHarbour = tunnel.category === "harbour";
 
   // Stretched heading link makes the whole card clickable without nesting debug links inside an anchor.
@@ -774,9 +787,9 @@ function HKTollCard(props: TollCardProps): JSX.Element {
               >
                 {displayName}
               </Link>
-              {enShort && (
+              {shortLabel && (
                 <span className="block text-xs min-[420px]:text-sm font-semibold text-neutral-500 dark:text-neutral-400 leading-tight mt-0.5">
-                  {enShort.subtitle}
+                  {shortLabel.subtitle}
                 </span>
               )}
             </div>
@@ -806,7 +819,7 @@ function HKTollCard(props: TollCardProps): JSX.Element {
               <CompactTollCountdown nextChange={nextChange} />
             </div>
             <span className="text-lg min-[420px]:text-[1.2rem] font-bold text-blue-700 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">
-              {isZh ? "即時路況 →" : "Live Traffic →"}
+              {lang === "zh-hans" ? "实时路况 →" : isZh ? "即時路況 →" : "Live Traffic →"}
             </span>
           </div>
         </div>
@@ -836,6 +849,8 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
   const [isLoadingLocation, setIsLoadingLocation] = useState<boolean>(false);
   const [journeyReadings, setJourneyReadings] = useState<Record<string, JourneyReading> | null>(null);
   const [irnSpeeds, setIrnSpeeds] = useState<Record<string, number> | null>(null);
+  useVignetteHiding();
+
 
   const watchIdRef = useRef<number | null>(null);
   const awaitingFirstFixRef = useRef<boolean>(false);
@@ -1033,7 +1048,7 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
     [],
   );
 
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
 
   return (
     <>
@@ -1047,7 +1062,7 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
         <div className="mb-2 min-[420px]:mb-3 px-3 py-1.5 min-[420px]:py-2 rounded-md border bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-center text-xs min-[420px]:text-sm sm:text-sm">
           <span className="font-bold">{t("insiderBanner.tag")}</span>
           {" · "}
-          <a href={isZh ? "/zh/hk-tunnels-tolls/" : "/hk-tunnels-tolls/"} className="underline">
+          <a href={getHubPagePath(lang ?? "en")} className="underline">
             {t("insiderBanner.officialLink")}
           </a>
           {isDebug && <span className="ml-2 font-mono font-bold text-purple-700 dark:text-purple-300">[DEBUG=1]</span>}
@@ -1077,6 +1092,9 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
             </Button>
           </ButtonGroup>
         </div>
+
+        {/* Horizontal Responsive Banner below Title */}
+        <HorizontalBannerAdUnit />
 
         {/* Desktop Vehicle Selector */}
         <div className="hidden sm:block">
@@ -1123,10 +1141,17 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
         {/* Individual Tunnel Tables */}
         <div className="mt-4">
           {timeVaryingTunnelKeys.map((key) => (
-            <TunnelTable key={key} tunnelKey={key} selectedVehicle={tableVehicle} lang={lang ?? "en"} t={t} />
+            <TunnelTable
+              key={key}
+              tunnelKey={key}
+              selectedVehicle={tableVehicle}
+              lang={lang ?? "en"}
+              t={t}
+              getDetailPath={getInsiderTunnelPagePath}
+            />
           ))}
-          <FixedTunnelsTable t={t} lang={lang ?? "en"} />
-          <FreeTunnelsTable lang={lang ?? "en"} />
+          <FixedTunnelsTable t={t} lang={lang ?? "en"} getDetailPath={getInsiderTunnelPagePath} />
+          <FreeTunnelsTable lang={lang ?? "en"} getDetailPath={getInsiderTunnelPagePath} />
         </div>
 
         {/* IRN Segment Map (debug=1 only) */}
@@ -1141,7 +1166,7 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
           {t("lastUpdated")}
           <span suppressHydrationWarning>
             {currentTime
-              ? currentTime.toLocaleString(isZh ? "zh-HK" : "en-US", {
+              ? currentTime.toLocaleString(lang === "zh-hans" ? "zh-CN" : isZh ? "zh-HK" : "en-US", {
                   timeZone: "Asia/Hong_Kong",
                   year: "numeric",
                   month: "2-digit",
@@ -1173,8 +1198,7 @@ function HKTunnelsTollsInsiderApp({ t, lang, localizedRoutes }: HKTunnelsTollsIn
 
 export default function Page({ texts, lang, localizedRoutes }: LocaleProps): JSX.Element {
   const t = createTranslateFunction(texts);
-  const canonicalUrl =
-    lang === "zh" ? "https://jaylydev.github.io/zh/hk-tunnels-tolls/" : "https://jaylydev.github.io/hk-tunnels-tolls/";
+  const canonicalUrl = `${SITE_URL}${getHubPagePath(lang ?? "en")}`;
   const hreflang = getHreflang(lang, localizedRoutes, true);
 
   return (

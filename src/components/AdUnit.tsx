@@ -54,3 +54,27 @@ export function InArticleAdUnit(): React.JSX.Element {
     ></ins>
   );
 }
+
+export function HorizontalBannerAdUnit(): React.JSX.Element {
+  const insRef = useRef<HTMLModElement>(null);
+  const loadedRef = useRef(false);
+
+  useEffect(() => {
+    const el = insRef.current;
+    if (!el || loadedRef.current || el.getAttribute("data-adsbygoogle-status")) return;
+    loadedRef.current = true;
+    (window.adsbygoogle = window.adsbygoogle || []).push({});
+  }, []);
+
+  return (
+    <div className="hk-horizontal-banner-wrap">
+      <ins
+        ref={insRef}
+        className="adsbygoogle hk-horizontal-banner"
+        style={{ display: "inline-block" }}
+        data-ad-client="ca-pub-2533146760921020"
+        data-ad-slot="7014545383"
+      />
+    </div>
+  );
+}

@@ -3,78 +3,91 @@
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-TW", "path": "/zh/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/" },
                 { "lang": "en", "path": "/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/tai-lam-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/tai-lam-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/tai-lam-tunnel/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/western-harbour-crossing/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/western-harbour-crossing/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/western-harbour-crossing/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/cross-harbour-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/cross-harbour-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/cross-harbour-tunnel/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/eastern-harbour-crossing/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/eastern-harbour-crossing/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/eastern-harbour-crossing/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/tates-cairn-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/tates-cairn-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/tates-cairn-tunnel/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/lion-rock-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/lion-rock-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/lion-rock-tunnel/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/aberdeen-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/aberdeen-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/aberdeen-tunnel/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/shing-mun-tunnels/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/shing-mun-tunnels/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/shing-mun-tunnels/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/eagles-nest-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/eagles-nest-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/eagles-nest-tunnel/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/central-kowloon-bypass/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/central-kowloon-bypass/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/central-kowloon-bypass/" }
             ]
         },
         {
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/tseung-kwan-o-tunnel/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/tseung-kwan-o-tunnel/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/tseung-kwan-o-tunnel/" }
             ]
         },
@@ -82,6 +95,7 @@
             "noindex": true,
             "paths": [
                 { "lang": "zh", "hreflang": "zh-HK", "path": "/zh/hk-tunnels-tolls/insider/" },
+                { "lang": "zh-hans", "hreflang": "zh-CN", "path": "/zh-hans/hk-tunnels-tolls/insider/" },
                 { "lang": "en", "path": "/hk-tunnels-tolls/insider/" }
             ]
         },

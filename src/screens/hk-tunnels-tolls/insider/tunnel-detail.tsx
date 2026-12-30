@@ -27,9 +27,12 @@ import {
   useHongKongClock,
   useLiveTrafficData,
 } from "../tollUtils";
+import { useVignetteHiding } from "../useVignetteHiding";
 import {
+  getLocalizedText,
   getOgImageUrl,
   getTunnelPagePath,
+  isChineseLocale,
   SITE_URL,
   TUNNEL_DETAIL_BY_SLUG,
   TunnelDetailConfig,
@@ -61,11 +64,14 @@ interface InsiderTunnelDetailBodyProps {
 }
 
 function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTunnelDetailBodyProps): JSX.Element {
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [tableVehicle, setTableVehicle] = useState<VehicleTypeIdentifier>("privateCar");
   const [, startTransition] = useTransition();
   const [isClient, setIsClient] = useState<boolean>(false);
+  useVignetteHiding();
+
 
   const currentTime = useHongKongClock();
   const { journeyReadings, irnSpeeds } = useLiveTrafficData();
@@ -132,7 +138,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
 
   const insiderHubPath = getInsiderHubPath(lang);
   const officialPath = getTunnelPagePath(config.slug, lang);
-  const officialName = isZh ? config.officialName.zh : config.officialName.en;
+  const officialName = getLocalizedText(config.officialName, lang);
   const siblingTunnels = config.siblingSlugs
     .map((slug) => TUNNEL_DETAIL_BY_SLUG[slug])
     .filter((item): item is TunnelDetailConfig => Boolean(item));
@@ -169,7 +175,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
       </nav>
 
       <h1 className="text-2xl min-[420px]:text-[1.75rem] sm:text-3xl md:text-4xl font-bold my-3 text-center">
-        {isZh ? config.h1.zh : config.h1.en}
+        {getLocalizedText(config.h1, lang)}
       </h1>
 
       {!config.isFree && (
@@ -193,13 +199,15 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-0.5">
                   <span className="text-xs min-[420px]:text-sm sm:text-sm text-gray-600 dark:text-gray-300">
-                    {isZh
-                      ? `全長 ${config.lengthKm} 公里 · 限速 ${config.speedLimitKmh} km/h`
-                      : `Length ${config.lengthKm} km · Speed limit ${config.speedLimitKmh} km/h`}
+                    {isZhHans
+                      ? `全长 ${config.lengthKm} 公里 · 限速 ${config.speedLimitKmh} km/h`
+                      : isZh
+                        ? `全長 ${config.lengthKm} 公里 · 限速 ${config.speedLimitKmh} km/h`
+                        : `Length ${config.lengthKm} km · Speed limit ${config.speedLimitKmh} km/h`}
                   </span>
                   {config.isFree && (
                     <span className="inline-block rounded-md bg-green-200/80 dark:bg-green-900/80 text-green-950 dark:text-green-100 px-2 py-0.5 text-xs font-bold">
-                      {isZh ? "免費" : "Free"}
+                      {isZhHans ? "免费" : isZh ? "免費" : "Free"}
                     </span>
                   )}
                 </div>
@@ -234,9 +242,11 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
               </div>
             ) : (
               <p className="text-sm text-gray-600 dark:text-gray-300 py-1">
-                {isZh
-                  ? "請參考下方運輸署即時交通快拍鏡頭查看出入口車龍情況。"
-                  : "Check the live Transport Department CCTV snapshots below for portal queues."}
+                {isZhHans
+                  ? "请参考下方运输署实时交通快拍镜头查看出入口车龙情况。"
+                  : isZh
+                    ? "請參考下方運輸署即時交通快拍鏡頭查看出入口車龍情況。"
+                    : "Check the live Transport Department CCTV snapshots below for portal queues."}
               </p>
             )}
 
@@ -254,7 +264,11 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
                   <CompactTollCountdown nextChange={nextChange} />
                 ) : (
                   <span className="text-xs text-gray-500 dark:text-gray-400">
-                    {isZh ? "載入即時轉價倒數..." : "Loading next toll change countdown..."}
+                    {isZhHans
+                      ? "加载实时调价倒计时..."
+                      : isZh
+                        ? "載入即時轉價倒數..."
+                        : "Loading next toll change countdown..."}
                   </span>
                 )}
               </div>
@@ -286,26 +300,20 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
 
       <section className="card-base-min min-[420px]:!p-3.5 sm:!p-4 mb-4 hk-below-fold-section">
         <h2 className="text-xl md:text-lg font-semibold border-b pb-1 mb-3">
-          {isZh ? "路線及行車資訊" : "Route and driving notes"}
+          {isZhHans ? "路线及行车信息" : isZh ? "路線及行車資訊" : "Route and driving notes"}
         </h2>
         <dl className="space-y-2.5 text-sm min-[420px]:text-base sm:text-base">
           <div>
-            <dt className="font-semibold">{isZh ? "連接道路" : "Connecting roads"}</dt>
-            <dd className="text-gray-700 dark:text-gray-300">
-              {isZh ? config.connectingRoads.zh : config.connectingRoads.en}
-            </dd>
+            <dt className="font-semibold">{isZhHans ? "连接道路" : isZh ? "連接道路" : "Connecting roads"}</dt>
+            <dd className="text-gray-700 dark:text-gray-300">{getLocalizedText(config.connectingRoads, lang)}</dd>
           </div>
           <div>
-            <dt className="font-semibold">{isZh ? "繳費方式" : "Toll payment"}</dt>
-            <dd className="text-gray-700 dark:text-gray-300">
-              {isZh ? config.hkeTollNote.zh : config.hkeTollNote.en}
-            </dd>
+            <dt className="font-semibold">{isZhHans ? "缴费方式" : isZh ? "繳費方式" : "Toll payment"}</dt>
+            <dd className="text-gray-700 dark:text-gray-300">{getLocalizedText(config.hkeTollNote, lang)}</dd>
           </div>
           <div>
-            <dt className="font-semibold">{isZh ? "替代路線" : "Alternative routes"}</dt>
-            <dd className="text-gray-700 dark:text-gray-300">
-              {isZh ? config.alternativeRoutes.zh : config.alternativeRoutes.en}
-            </dd>
+            <dt className="font-semibold">{isZhHans ? "替代路线" : isZh ? "替代路線" : "Alternative routes"}</dt>
+            <dd className="text-gray-700 dark:text-gray-300">{getLocalizedText(config.alternativeRoutes, lang)}</dd>
           </div>
         </dl>
       </section>
@@ -319,7 +327,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
             href={insiderHubPath}
             className="inline-block rounded-md border border-blue-500 px-3 py-1.5 text-sm min-[420px]:text-base font-semibold no-underline hover:bg-blue-50 dark:hover:bg-blue-950"
           >
-            {isZh ? "← 返回全港隧道總覽" : "← All Hong Kong tunnels"}
+            {isZhHans ? "← 返回全港隧道总览" : isZh ? "← 返回全港隧道總覽" : "← All Hong Kong tunnels"}
           </Link>
           {siblingTunnels.map((sibling) => (
             <Link
@@ -327,7 +335,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
               href={getInsiderTunnelPagePath(sibling.slug, lang)}
               className="inline-block rounded-md border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm min-[420px]:text-base font-medium no-underline hover:bg-gray-100 dark:hover:bg-gray-800"
             >
-              {isZh ? sibling.shortName.zh : sibling.shortName.en}
+              {getLocalizedText(sibling.shortName, lang)}
             </Link>
           ))}
         </div>
@@ -337,7 +345,7 @@ function InsiderTunnelDetailBody({ config, lang, localizedRoutes, t }: InsiderTu
         {t("lastUpdated")}
         <span suppressHydrationWarning>
           {currentTime
-            ? currentTime.toLocaleString("zh-HK", {
+            ? currentTime.toLocaleString(isZhHans ? "zh-CN" : isZh ? "zh-HK" : "en-US", {
                 timeZone: "Asia/Hong_Kong",
                 year: "numeric",
                 month: "2-digit",
@@ -391,11 +399,16 @@ export default function InsiderTunnelDetailScreen({
 }: InsiderTunnelDetailScreenProps): JSX.Element {
   const t = createTranslateFunction(texts);
   const config = TUNNEL_DETAIL_BY_SLUG[tunnelSlug];
-  const isZh = lang === "zh";
+  const isZh = isChineseLocale(lang);
+  const isZhHans = lang === "zh-hans";
   const hreflang = getHreflang(lang, localizedRoutes, true);
   const canonicalUrl = `${SITE_URL}${getTunnelPagePath(tunnelSlug, lang)}`;
-  const pageTitle = isZh ? `${config.seoTitle.zh}（測試版）` : `${config.seoTitle.en} (Beta)`;
-  const pageDescription = isZh ? config.seoDescription.zh : config.seoDescription.en;
+  const pageTitle = isZhHans
+    ? `${config.seoTitle.zhHans}（测试版）`
+    : isZh
+      ? `${config.seoTitle.zh}（測試版）`
+      : `${config.seoTitle.en} (Beta)`;
+  const pageDescription = getLocalizedText(config.seoDescription, lang);
 
   return (
     <>

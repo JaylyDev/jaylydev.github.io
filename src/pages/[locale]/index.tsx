@@ -37,6 +37,8 @@ export const getStaticProps: GetStaticProps<HomeProps & LocaleProps> = async ({ 
   // Override HTML lang attribute for specific locales
   if (locale === "zh") {
     props.hreflang = "zh-Hant";
+  } else if (locale === "zh-hans") {
+    props.hreflang = "zh-Hans";
   }
 
   return {

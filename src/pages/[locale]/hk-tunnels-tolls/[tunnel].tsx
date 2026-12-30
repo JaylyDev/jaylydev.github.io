@@ -35,10 +35,13 @@ export const getStaticProps: GetStaticProps<TunnelDetailScreenProps> = async ({ 
 
   if (locale === "zh") {
     localeProps.hreflang = "zh-HK";
+  } else if (locale === "zh-hans") {
+    localeProps.hreflang = "zh-CN";
   }
 
   localeProps.localizedRoutes = [
     { lang: "zh", hreflang: "zh-HK", path: getTunnelPagePath(tunnelSlug, "zh") },
+    { lang: "zh-hans", hreflang: "zh-CN", path: getTunnelPagePath(tunnelSlug, "zh-hans") },
     { lang: "en", path: getTunnelPagePath(tunnelSlug, "en") },
   ];
 

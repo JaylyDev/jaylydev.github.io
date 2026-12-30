@@ -95,6 +95,8 @@ function buildAlternates(paths: PathRoute[]): UrlAlternate[] | undefined {
     alternates.push({ hreflang: code, href: `${SITE_URL}${p.path}` });
     if (code === "zh-HK") {
       alternates.push({ hreflang: "zh-Hant", href: `${SITE_URL}${p.path}` });
+    } else if (code === "zh-CN") {
+      alternates.push({ hreflang: "zh-Hans", href: `${SITE_URL}${p.path}` });
     }
   }
   const zhHkRoute = paths.find((p) => p.hreflang === "zh-HK");
