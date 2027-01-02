@@ -129,7 +129,6 @@ export function SiteHeader({ icon, t, lang = "en", localizedRoutes }: ISiteGloba
 }
 
 export function SiteFooter({ t, lang = "en", localizedRoutes, showKofi = true }: ISiteFooterParams) {
-  const year = new Date().getFullYear(); // Static at build time
   // Uncomment when privacy policy is localized
   // const localePrefix = locale && locale !== "en" ? `/${locale}` : "";
 
@@ -137,7 +136,7 @@ export function SiteFooter({ t, lang = "en", localizedRoutes, showKofi = true }:
     <>
       {showKofi && <SponsorSection t={t} lang={lang} />}
       <footer className="flex flex-wrap flex-row justify-center items-center text-sm text-gray-500 p-4 gap-3">
-        <span>{"© JaylyMC " + (year || "2026")}</span>
+        <span>© JaylyMC 2027</span>
         <Link href="/privacy-policy/">{t("footer.privacyPolicy")}</Link>
         {localizedRoutes && localizedRoutes.length > 1 && (
           <LanguageSelector localizedRoutes={localizedRoutes} currentLocale={lang} />
