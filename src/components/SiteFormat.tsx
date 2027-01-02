@@ -137,7 +137,7 @@ export function SiteFooter({ t, lang = "en", localizedRoutes, showKofi = true }:
     <>
       {showKofi && <SponsorSection t={t} lang={lang} />}
       <footer className="flex flex-wrap flex-row justify-center items-center text-sm text-gray-500 p-4 gap-3">
-        <span>{"© JaylyMC " + (year || "2026")}</span>
+        <span>{"© JaylyMC " + (year || "2027")}</span>
         <Link href="/privacy-policy/">{t("footer.privacyPolicy")}</Link>
         {localizedRoutes && localizedRoutes.length > 1 && (
           <LanguageSelector localizedRoutes={localizedRoutes} currentLocale={lang} />
